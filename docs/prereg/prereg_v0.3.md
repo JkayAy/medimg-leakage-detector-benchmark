@@ -19,7 +19,13 @@ Overlap guard with Paper 1 (both use NIH ChestX-ray14): Paper 3's headline is re
 
 ## 2. NHS problem addressed
 
-**[PLACEHOLDER, UNVERIFIED]** One concrete problem to state in the introduction: an NHS trust or evaluator who reads published performance claims for imaging AI, or who curates local data for validation, needs to know whether an automated "dataset cleaning" step is enough to trust a reported result. The wording, and any statistic or policy reference, must come from a source verified before drafting. No NHS figures are asserted here.
+Sources checked 8 Nov 2026:
+- NHS England's AI Diagnostic Fund gives £21 million to 12 imaging networks, covering 64 NHS trusts. It prioritises "tools that can support clinicians to analyse chest X-Rays" (NHS Transformation Directorate, AI Diagnostic Fund page).
+- NICE's early value assessment HTE12 covers AI-derived software that analyses chest X-rays for suspected lung cancer in primary care referrals. It relies on an evidence generation plan, with in-service evaluations at funded trusts meant to fill its evidence gaps.
+
+**Problem statement.** Trusts that are selecting and evaluating chest X-ray AI tools, and the evaluations that inform NICE, depend partly on published and locally re-measured performance figures. Leakage between training and test data can inflate those figures. Automated duplicate and cleaning tools are a natural safeguard, and this study measures how much inflation such tools leave behind. That tells evaluators how far a "cleaned" result can be trusted and what to check when curating a local validation set.
+
+The study does not claim that any vendor's or trust's figures are inflated. No NHS statistics beyond the two quoted sources are used.
 
 ## 3. Hypotheses
 
@@ -97,7 +103,7 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [ ] Verify detector versions and code/weight licences
 - [x] Re-check the novelty claims against full texts (8 Nov 2026; see `docs/related_work.md`; Bär et al. withdrawn)
 - [x] Author confirmed v0.3 reframing and Holm over six tests (8 Nov 2026)
-- [ ] Verified NHS problem statement with source
+- [x] Verified NHS problem statement with source (8 Nov 2026)
 - [ ] Compute estimate (conditions x seeds x GPU hours) against the 31 Jan date
 - [ ] Power check: simulated or pilot-free estimate of seed and bootstrap noise relative to delta (no test-set tuning)
 - [ ] Venue check for the one open-access payment (scope, indexing, fees, review time, preprint policy)
