@@ -59,3 +59,37 @@ Implication if we keep decoding raw PNGs:
 Not timed yet:
 - **HAM10000:** the Harvard Dataverse API returned HTTP 403.
 - **SelfClean:** an environment set-up error (stale virtual environment); fix with `uv venv --clear`.
+
+## Timing test 2 (8 Nov 2026, not reportable; RTX PRO 4000 Blackwell, commit f44ea1d)
+
+**Paper 3 image cache (NIH, 224 px):**
+- Covers 112,120 images from 30,805 patients, which matches the NIH readme.
+- Built in 265.6 s.
+- 0 byte-identical source files.
+- Manifest hash db6c6c8b…ae5b.
+
+**Cached training** (run P3-TIMING-20261108-173821-nih):
+- DenseNet-121 on the full NIH training split (78,429 images, 70/10/20 patient split): **628.6 images/s**, about **124.8 s per training epoch**.
+- That is 2.9× faster per image than decoding raw PNGs.
+
+**SelfClean:** not timed. The run failed because the timing script passed tensors where SelfClean's augmentations expect PIL images. This is fixed in the script.
+
+## Full-grid estimate, v0.5 design (8 Nov 2026)
+
+**Run count:** 118 conditions × 5 seeds = 590 runs per dataset. Runs whose cleaned training set is identical to another condition's are reused, which can only lower this.
+
+**Per-run time:**
+- NIH: about 22 min at 10 epochs, about 44 min at the 20-epoch cap (training plus validation).
+- HAM10000: about 6 min assumed. **This is untimed** and depends on downloading the data.
+
+**GPU totals:**
+- NIH: about 216–433 GPU hours.
+- HAM10000: about 59 GPU hours.
+- **Total: about 275–490 GPU hours, or USD 160–280 at USD 0.57/h.** SelfClean fitting is not yet included.
+
+**Wall-clock time:**
+- On 1 pod: 11–20 days.
+- On 3 pods in parallel: 4–7 days.
+- Stock of RTX PRO 4000 in EU-RO-1 was LOW on 8 Nov.
+
+**Process note:** pods cannot stop themselves (runpodctl is not configured on the pod), so every run needs a scheduled stop check. In test 2 the pod sat idle for about 23 minutes before it was stopped.

@@ -184,7 +184,8 @@ def main() -> None:
 
             def __getitem__(self, i):
                 from PIL import Image
-                return tf(Image.open(sample.loc[i, "path"]).convert("RGB")), 0
+                # SelfClean applies its own DINO augmentations, which expect a PIL image, not a tensor
+                return Image.open(sample.loc[i, "path"]).convert("RGB").resize((a.size, a.size)), 0
 
         t0 = time.perf_counter()
         sc = SelfClean()
