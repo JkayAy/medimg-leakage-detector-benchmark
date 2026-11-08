@@ -3,11 +3,13 @@
 set -u
 P=/workspace/p3; L=$P/logs; mkdir -p $L $P/data $P/timing
 echo "P3BOOT start $(date -u +%FT%TZ) pod=${RUNPOD_POD_ID:-?}"
-echo "$P3_BUNDLE_B64" | base64 -d > $L/p3.bundle
-GOT=$(sha256sum $L/p3.bundle | cut -c1-64); echo "P3BOOT bundle sha256 $GOT expected $P3_BUNDLE_SHA256"
-[ "$GOT" = "$P3_BUNDLE_SHA256" ] || { echo "P3BOOT_FAIL bundle hash"; exit 1; }
-rm -rf $P/repo && git clone -q $L/p3.bundle $P/repo && cd $P/repo && git checkout -q "$P3_COMMIT" || { echo "P3BOOT_FAIL clone"; exit 1; }
-echo "P3BOOT HEAD $(git rev-parse HEAD)"
+echo "$P3_CODE_B64" | base64 -d > $L/p3_code.tar.gz
+GOT=$(sha256sum $L/p3_code.tar.gz | cut -c1-64); echo "P3BOOT code sha256 $GOT expected $P3_CODE_SHA256"
+[ "$GOT" = "$P3_CODE_SHA256" ] || { echo "P3BOOT_FAIL code hash"; exit 1; }
+# code is `git archive <commit> src scripts` of the pushed GitHub commit P3_COMMIT
+rm -rf $P/repo && mkdir -p $P/repo && tar -xzf $L/p3_code.tar.gz -C $P/repo && cd $P/repo || { echo "P3BOOT_FAIL extract"; exit 1; }
+git init -q . 2>/dev/null; echo "$P3_COMMIT" > COMMIT
+echo "P3BOOT COMMIT $P3_COMMIT (git archive of src/ and scripts/)"
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
 pip install -q pandas pillow > $L/pip.log 2>&1; echo "P3BOOT pip exit $?"
 

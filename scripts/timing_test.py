@@ -40,6 +40,8 @@ def hardware() -> dict:
 
 
 def git_commit() -> str | None:
+    if os.environ.get("P3_COMMIT"):
+        return os.environ["P3_COMMIT"]
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                               cwd=Path(__file__).resolve().parents[1]).stdout.strip() or None
