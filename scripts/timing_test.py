@@ -49,7 +49,8 @@ def git_commit() -> str | None:
         return None
 
 
-def time_training(df, label_cols, arch, multilabel, batches, batch_size, size, workers, smoke):
+def time_training(df, label_cols, arch, multilabel, batches, batch_size, size, workers, smoke, cache=None):
+    import numpy as np
     import torch
     import torchvision
     from PIL import Image
@@ -62,13 +63,21 @@ def time_training(df, label_cols, arch, multilabel, batches, batch_size, size, w
         torchvision.transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
     ])
 
+    mean = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
+
     class DS(Dataset):
         def __len__(self):
             return len(df)
 
         def __getitem__(self, i):
             r = df.iloc[i]
-            x = tf(Image.open(r["path"]).convert("RGB"))
+            if cache is not None:
+                a = torch.from_numpy(np.asarray(cache[int(r["cache_row"])])).float().div_(255)
+                a = a.unsqueeze(0).expand(3, -1, -1) if a.ndim == 2 else a.permute(2, 0, 1)
+                x = (a - mean) / std
+            else:
+                x = tf(Image.open(r["path"]).convert("RGB"))
             y = torch.tensor(r[label_cols].to_numpy(dtype="float32")) if multilabel else torch.tensor(int(r["label"]))
             return x, y
 
@@ -123,6 +132,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--selfclean-sample", type=int, default=2000)
     ap.add_argument("--selfclean-epochs", type=int, default=1)
+    ap.add_argument("--cache-dir", help="use <dataset>_<size>.npy and index from build_cache.py")
     ap.add_argument("--smoke", action="store_true", help="no pretrained weights; for local code tests only")
     ap.add_argument("--out", default="runs/timing")
     a = ap.parse_args()
@@ -130,7 +140,14 @@ def main() -> None:
     from medimg_leakage.data import NIH_LABELS, frame_hash, group_split, group_subset, ham_manifest, nih_manifest
 
     ds = a.dataset or a.task
-    df = nih_manifest(a.csv, a.images) if ds == "nih" else ham_manifest(a.csv, a.images)
+    cache = None
+    if a.cache_dir:
+        import numpy as np
+        import pandas as pd
+        df = pd.read_csv(Path(a.cache_dir) / f"{ds}_{a.size}_index.csv")
+        cache = np.load(Path(a.cache_dir) / f"{ds}_{a.size}.npy", mmap_mode="r")
+    else:
+        df = nih_manifest(a.csv, a.images) if ds == "nih" else ham_manifest(a.csv, a.images)
     full = {"images": len(df), "groups": int(df["group_id"].nunique())}
     if ds == "nih":
         df = group_subset(df, a.subset_fraction, a.subset_seed)
@@ -147,7 +164,7 @@ def main() -> None:
     if a.task in ("nih", "ham"):
         arch = "densenet121" if a.task == "nih" else "resnet50"
         r = time_training(train, NIH_LABELS if a.task == "nih" else [], arch, a.task == "nih",
-                          a.batches, a.batch_size, a.size, a.workers, a.smoke)
+                          a.batches, a.batch_size, a.size, a.workers, a.smoke, cache)
         r["est_seconds_per_epoch_train"] = round(len(train) / r["images_per_second"], 1)
         rec["result"] = r
     else:

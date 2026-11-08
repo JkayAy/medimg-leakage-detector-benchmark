@@ -82,3 +82,30 @@ def group_split(df: pd.DataFrame, fractions=(0.7, 0.1, 0.2), seed: int = 0) -> p
 
 def frame_hash(df: pd.DataFrame, cols: list[str]) -> str:
     return hashlib.sha256(pd.util.hash_pandas_object(df[cols], index=False).values.tobytes()).hexdigest()
+
+
+def _load_resized(args):
+    path, size, mode = args
+    from PIL import Image
+    raw = Path(path).read_bytes()
+    img = Image.open(__import__("io").BytesIO(raw)).convert(mode).resize((size, size), Image.BILINEAR)
+    return np.asarray(img, dtype=np.uint8), hashlib.sha256(raw).hexdigest()
+
+
+def build_cache(paths: list[str], size: int, out_path: str | Path, mode: str = "L", workers: int = 8) -> list[str]:
+    """Resize every image once into a uint8 .npy memmap (N, size, size[, 3]). Returns source-file SHA-256s.
+
+    The cache changes only resolution; models see identical inputs on every run. Source hashes are kept for
+    provenance and for the exact-duplicate detector.
+    """
+    from multiprocessing import Pool
+
+    shape = (len(paths), size, size) if mode == "L" else (len(paths), size, size, 3)
+    arr = np.lib.format.open_memmap(str(out_path), mode="w+", dtype=np.uint8, shape=shape)
+    hashes = [""] * len(paths)
+    with Pool(workers) as pool:
+        for i, (img, h) in enumerate(pool.imap(_load_resized, [(p, size, mode) for p in paths], chunksize=64)):
+            arr[i] = img
+            hashes[i] = h
+    arr.flush()
+    return hashes
