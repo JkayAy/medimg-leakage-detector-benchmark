@@ -42,3 +42,20 @@ Estimate:
 - Not included: SelfClean fitting (untimed) and extra storage for CheXpert (roughly USD 15–20 a month while the zip is kept; this needs checking).
 - **Plan for USD 40–60 all in.**
 - The seed escalation rule could add up to 2 seeds to the primary cells only.
+
+## Timing test 1 (8 Nov 2026, not reportable)
+
+Run P3-TIMING-20261108-172415-nih:
+- **Hardware:** RTX PRO 4000 Blackwell, 12 vCPU, USD 0.57/h, code commit 4b9e3e6.
+- **Data:** NIH 25% patient subset: 28,124 images from 7,701 patients, 19,726 of them training images.
+- **Speed:** DenseNet-121 at 224 px, batch 64, bf16, decoding raw 1024 px PNGs from the network volume with 10 workers: **215.5 images/s**, about **91.5 s per training epoch**.
+- **Bottleneck:** CPU at 68% and GPU idle at the stop read, so the run is limited by decoding images, not by the GPU.
+
+Implication if we keep decoding raw PNGs:
+- An NIH run takes about 15 min at 10 epochs and about 31 min at the 20-epoch cap.
+- 165 runs come to about 42–85 GPU hours, or **about USD 24–48 for NIH alone**.
+- **Fix:** a one-off Paper 3 image cache, resized to 224 px, then re-time.
+
+Not timed yet:
+- **HAM10000:** the Harvard Dataverse API returned HTTP 403.
+- **SelfClean:** an environment set-up error (stale virtual environment); fix with `uv venv --clear`.

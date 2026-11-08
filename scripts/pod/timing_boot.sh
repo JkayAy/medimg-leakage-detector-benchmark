@@ -46,7 +46,7 @@ echo "P3BOOT ham csv=$HCSV"
 
 # SelfClean in its own Python 3.11 environment (pins transformers 4.27.4)
 pip install -q uv >> $L/pip.log 2>&1
-uv venv -q -p 3.11 $P/sc311 && VIRTUAL_ENV=$P/sc311 uv pip install -q selfclean==0.0.39 torch torchvision pandas pillow >> $L/pip.log 2>&1
+uv venv -q --clear -p 3.11 $P/sc311 && VIRTUAL_ENV=$P/sc311 uv pip install -q selfclean==0.0.39 torch torchvision pandas pillow >> $L/pip.log 2>&1
 echo "P3BOOT selfclean env exit $?"
 timeout 2400 $P/sc311/bin/python scripts/timing_test.py --task selfclean --dataset nih --csv "$CSV" --images "$IMGROOT" --selfclean-sample 2000 --selfclean-epochs 1 --workers 10 --out $P/timing 2>&1 | grep -E 'TIMING_RESULT|WROTE|Error|error' | tail -4
 [ -n "$HCSV" ] && timeout 2400 $P/sc311/bin/python scripts/timing_test.py --task selfclean --dataset ham --csv "$HCSV" --images $P/data/ham10000/images --selfclean-sample 2000 --selfclean-epochs 1 --workers 10 --out $P/timing 2>&1 | grep -E 'TIMING_RESULT|WROTE|Error|error' | tail -4
