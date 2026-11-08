@@ -1,0 +1,6 @@
+dataset,version,source_url,licence,commercial_use,id_field_for_ground_truth,role_in_study,licence_verified_at_source,notes
+NIH ChestX-ray14,UNVERIFIED,UNVERIFIED,UNVERIFIED,UNVERIFIED,patient ID,primary chest dataset (masked-ID ground truth),NO,Check licence and terms on the NIH source page before use
+HAM10000,UNVERIFIED,UNVERIFIED,CC BY-NC (per secondary source; UNVERIFIED),NO (non-commercial) if confirmed,lesion_id,primary skin dataset (masked-ID ground truth),NO,Confirm on the dataset host page
+CheXpert,UNVERIFIED,UNVERIFIED,Stanford research-use agreement (per secondary source; UNVERIFIED),UNVERIFIED,patient ID,candidate external chest dataset,NO,Needs registration and agreement; confirm terms
+ISIC 2019,UNVERIFIED,UNVERIFIED,CC BY-NC-SA 3.0 (per secondary source; UNVERIFIED),NO (non-commercial) if confirmed,UNVERIFIED,candidate external skin dataset,NO,Overlaps with HAM10000 sources; check overlap before use as external
+PAD-UFES-20,UNVERIFIED,UNVERIFIED,CC BY 4.0 (per secondary source; UNVERIFIED),UNVERIFIED,UNVERIFIED,candidate external skin dataset,NO,Different institution/country from HAM10000; confirm

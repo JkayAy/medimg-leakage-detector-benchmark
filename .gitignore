@@ -1,0 +1,49 @@
+# Data and derived images: never commit patient-level or dataset files
+data/*
+!data/.gitkeep
+*.dcm
+*.nii
+*.nii.gz
+*.png
+*.jpg
+*.jpeg
+*.parquet
+!registers/*.parquet
+
+# Model artefacts
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+checkpoints/
+wandb/
+mlruns/
+
+# Secrets and environment
+.env
+.env.*
+*.key
+*.pem
+credentials*
+kaggle.json
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Large outputs (small tables/figures generated from runs may be force-added)
+outputs/*
+!outputs/.gitkeep

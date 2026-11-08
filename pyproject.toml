@@ -1,0 +1,11 @@
+[project]
+name = "medimg-leakage"
+version = "0.0.1"
+description = "Paper 3: residual inflation after automated leakage cleaning in medical imaging (research code)"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+# Dependencies are pinned in a lockfile when the first run is configured (lockfile hash is logged per run).
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

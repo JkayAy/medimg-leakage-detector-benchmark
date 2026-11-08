@@ -1,0 +1,96 @@
+# Pre-registration note: Paper 3 (v0.1 DRAFT, not frozen)
+
+Working title: **How much leakage inflation survives automated cleaning? A controlled benchmark of leakage detectors for medical image classifiers**
+
+Author: Ayodele Kolawole. Target freeze: about 20 Nov 2026. Target submission: 31 Jan 2027.
+Status: draft for author review. Items marked **[DECIDE]** need the author's decision before freezing. Items marked **UNVERIFIED** have not been checked at source. No experiments have been run and no results exist.
+
+Follows the programme evaluation protocol v1.0 (1 Nov 2026). Deviations after freezing go in `deviations_log.md`.
+
+## 1. Research question
+
+When a train/test split contains leakage and an automated detector is used to clean it, how much of the leakage-driven inflation in classifier AUROC remains, and how does this depend on the detector, the leakage type and the leakage rate?
+
+Distinctness from other papers in the programme: Paper 1 asks how much of a cross-dataset generalisation gap leakage removal explains. This paper asks how well detectors remove leakage, measured by the inflation left behind. Real data is used to calibrate detectors and ground truth, not to make generalisation claims.
+
+## 2. NHS problem addressed
+
+**[PLACEHOLDER, UNVERIFIED]** One concrete problem to state in the introduction: an NHS trust or evaluator who reads published performance claims for imaging AI, or who curates local data for validation, needs to know whether an automated "dataset cleaning" step is enough to trust a reported result. The wording, and any statistic or policy reference, must come from a source verified before drafting. No NHS figures are asserted here.
+
+## 3. Hypotheses
+
+- **H1 (primary).** After cleaning with the hash-only baseline, residual inflation is greater than zero at every injected rate above 0 for same-patient (non-identical) leakage, with the 95% interval excluding 0.
+- **H2 (primary).** A learned-embedding detector (SelfClean, pre-specified) leaves less residual inflation than the hash-only baseline on same-patient/same-lesion leakage. Reported as a paired difference with interval.
+- **H3 (exploratory).** A detector's ranking performance on leakage pairs (AP) is only weakly related to the residual inflation it leaves (Spearman correlation across detector x rate cells).
+- **H4 (exploratory).** Residual leakage worsens calibration (ECE, Brier) on the fixed test set, and residual inflation differs by subgroup (age band, sex).
+- **Negative controls.** At rate 0 (no leakage), cleaning must not change test AUROC beyond seed noise. Cleanlab (label errors only) should not reduce same-patient inflation.
+
+No causal claim is made beyond the controlled injection design. Language elsewhere is associational.
+
+## 4. Data
+
+Public datasets only. Source, version, licence and commercial-use status go in `registers/dataset_register.csv` before any download. All licence fields are currently UNVERIFIED.
+
+- Chest: NIH ChestX-ray14, using patient ID as ground truth for same-patient leakage.
+- Skin: HAM10000, using lesion_id as ground truth for same-lesion leakage.
+- **[DECIDE] External validation.** Programme standard requires at least one dataset from a different institution. Proposed: CheXpert for chest and PAD-UFES-20 for skin (check overlap with HAM10000 sources and ISIC before using any ISIC-derived set as external). Role: confirm that the residual-inflation pattern is not specific to one source dataset, and report internal and external side by side. Needs registration and terms review for CheXpert.
+- Label policy: shared label set across internal and external, mapping written down and reviewed against each dataset's documentation before any training. Uncertain-label policy for CheXpert fixed here before use: **[DECIDE]**.
+- Commercial use: HAM10000 and ISIC-derived sets are non-commercial if the licence is confirmed. Derived models are therefore research-only. Recorded in the register.
+
+## 5. Design
+
+### 5.1 Reference split (leakage-free)
+1. Split by patient (NIH) or lesion (HAM10000) into train / validation / test with a fixed seed. Files hashed and committed.
+2. For test patients, a fixed subset of images is the **test set T**. Their remaining images form a **pool P** that is excluded from the reference train set.
+3. Reference classifier: trained on the reference train set, evaluated on T. Gives AUROC_ref.
+
+### 5.2 Leakage injection (known ground truth)
+Leaky variants L(type, rate) add images from the test side into the training set. T is never changed.
+- **Type 1, exact duplicate:** copies of test images.
+- **Type 2, perturbed near-duplicate:** copies with fixed perturbations (re-encoding, resize, small crop, brightness/contrast), parameters logged.
+- **Type 3, real same-patient / same-lesion:** images drawn from pool P (different image, same patient/lesion). This is the natural case and the one detectors are weakest at.
+- **Rates:** 0, 1, 5, 10 and 25 per cent of |T|, drawn once per seed with a logged seed. Rate 0 is the negative control. **[DECIDE]** confirm rates and keep to five.
+
+### 5.3 Cleaning
+Each detector scores train-to-test pairs. Train images flagged above the detector's threshold are removed from the training set. The test set stays fixed.
+- **Threshold rule (fixed now):** chosen on a separate calibration split with its own injected leakage, never on T. Rule: the most conservative operating point that removes a stated fraction of leakage at a stated maximum precision cost. **[DECIDE]** the exact rule (for example, highest recall subject to precision of 0.9, plus a second reporting point at fixed removal budget). Report results across the full threshold range as a sensitivity analysis.
+- Report the number of images removed, and how many of them were clean (cost of cleaning).
+
+### 5.4 Detectors (see `registers/detector_register.csv`)
+Baseline: SHA-256 exact match plus pHash with a Hamming threshold. Benchmarked: pHash + pretrained-embedding similarity, SelfClean, fastdup, CleanVision, and a re-implemented siamese patient-verification linker. Negative control: Cleanlab (label errors only). Versions, code licences and weight licences are recorded and verified before use.
+
+### 5.5 Classifiers
+One pre-specified architecture per modality, same recipe for every condition: **[DECIDE]** proposed DenseNet-121 (chest) and ResNet-50 (skin), ImageNet-pretrained, fine-tuned. At least 5 seeds (never fewer than 3). Hyperparameters tuned on validation only, with the same budget for every condition. Early stopping and checkpoint choice on validation only. No tuning on T. Compute is booked after Paper 2's pod has stopped.
+
+## 6. Metrics and success measures
+
+**Primary outcome.** Residual inflation = AUROC(trained on cleaned L) minus AUROC_ref, on T. Chest: macro AUROC over the shared label set. Skin: macro AUROC. Also report uncleaned inflation = AUROC(trained on L, no cleaning) minus AUROC_ref, and the **retained fraction** = residual / uncleaned.
+
+**Secondary.** Detector-level precision, recall and AP against ground-truth leakage pairs, recall at fixed precision, images removed. Calibration on T: reliability diagram (15 bins), ECE, Brier, slope and intercept. Subgroups: age band and sex (both datasets), plus site/scanner where available. Subgroups with fewer than 50 positives are flagged and not interpreted.
+
+**Uncertainty.** Patient-level bootstrap, 2,000 resamples, 95% percentile intervals on every metric. Paired bootstrap for detector comparisons. Seed variation reported separately.
+
+**Success thresholds (fixed before experiments). [DECIDE]** Proposed practical margin delta = 0.01 AUROC.
+- The study supports "inflation survives cleaning" for a detector/cell if the lower bound of residual inflation exceeds delta.
+- It supports "cleaning works" for a cell if the upper bound is below delta.
+- Cells between are reported as inconclusive. All three outcomes are publishable. No threshold is changed after seeing results.
+
+**Primary comparisons (confirmatory):** H1 for the baseline at Type 3 across rates, and H2 (SelfClean vs baseline) at the 10 per cent rate, Type 3. Everything else is labelled exploratory. Multiple-comparison handling: the primary set is two hypotheses per dataset, interpreted separately without adjustment but reported with intervals. **[DECIDE]** whether to apply Holm correction.
+
+## 7. Leakage checks before any training
+Run the protocol section 4 checklist on the reference split. Any pre-existing leakage in the source datasets is itself a confound: pre-existing near-duplicates between reference train and T are removed, with counts logged in the provenance log. The ID-masked ground truth does not cover leakage the IDs miss, which is stated as a limitation.
+
+## 8. Reporting and deliverables
+TRIPOD+AI and CLAIM checklists (check current versions before citing). Model card per classifier family. Dataset licence and commercial-use record. Failure-mode list with detection method (seed for a hazard log). Containerised, reproducible pipeline. Data and code availability statement. Figures and tables are generated from run logs only, with run IDs in captions.
+
+## 9. Known limitations to state
+Two modalities and two source datasets. Ground truth depends on ID quality. Injected leakage is a model of leakage, not a census of it. Detector thresholds depend on the calibration set. Single architecture per modality. Subgroup labels may be noisy. No clinical validation or deployment claim.
+
+## 10. Open items before freeze (checklist)
+- [ ] Author decisions on every **[DECIDE]** above
+- [ ] Verify dataset licences and versions at source and fill the register
+- [ ] Verify detector versions and code/weight licences
+- [ ] Re-check the novelty claims against full texts (SelfClean and its CheXpert/HAM10000 results, Packhauser et al., Alves et al., CleanPatrick, Bar et al.)
+- [ ] Verified NHS problem statement with source
+- [ ] Power check: simulated or pilot-free estimate of seed and bootstrap noise relative to delta (no test-set tuning)
+- [ ] Venue check for the one open-access payment (scope, indexing, fees, review time, preprint policy)

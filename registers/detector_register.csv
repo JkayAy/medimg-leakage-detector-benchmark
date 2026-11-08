@@ -1,0 +1,8 @@
+detector,role,detects,version_pinned,code_licence,weights_licence,licence_verified,notes
+SHA-256 + pHash (Hamming threshold),pre-registered baseline (hash-only),exact and near-exact duplicates,TBD,TBD,n/a,NO,Threshold chosen on calibration set with known leakage; never on test
+pHash + pretrained-embedding similarity,benchmark,near-duplicates and some same-patient pairs,TBD,TBD,TBD,NO,Embedding model and licence to be chosen and recorded
+SelfClean,benchmark,off-topic samples; near-duplicates; label errors (ranking),TBD,UNVERIFIED,UNVERIFIED,NO,Check code and pretrained-weights licences
+fastdup,benchmark,duplicates/outliers,TBD,UNVERIFIED,n/a,NO,Check licence and version
+CleanVision,benchmark,image quality issues incl. duplicates,TBD,UNVERIFIED,n/a,NO,
+Cleanlab (confident learning),negative control,label errors only (not a same-patient detector),TBD,UNVERIFIED,n/a,NO,Included to show label-error tools do not address patient leakage
+Siamese patient-verification linker (Packhauser-style),benchmark (own implementation),same-patient pairs,n/a (own code),Apache-2.0 (own code),n/a,YES (own code),Re-implemented from the published description; do not claim equivalence to the original
