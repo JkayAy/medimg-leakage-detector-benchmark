@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-NIH_COLUMNS = {"Image Index", "Finding Labels", "Patient ID", "Patient Age", "Patient Gender", "View Position"}
+NIH_COLUMNS = {"Image Index", "Finding Labels", "Patient ID", "Patient Age", "View Position"}
+NIH_SEX_COLUMNS = ("Patient Gender", "Patient Sex")  # 2017 vs 2020 metadata naming
 NIH_LABELS = [
     "Atelectasis", "Cardiomegaly", "Effusion", "Infiltration", "Mass", "Nodule", "Pneumonia",
     "Pneumothorax", "Consolidation", "Edema", "Emphysema", "Fibrosis", "Pleural_Thickening", "Hernia",
@@ -31,7 +32,11 @@ def nih_manifest(csv_path: str | Path, image_root: str | Path) -> pd.DataFrame:
     df = pd.read_csv(csv_path)
     missing = NIH_COLUMNS - set(df.columns)
     if missing:
-        raise ValueError(f"NIH metadata missing columns: {sorted(missing)}")
+        raise ValueError(f"NIH metadata missing columns: {sorted(missing)}; found {list(df.columns)}")
+    sex_col = next((c for c in NIH_SEX_COLUMNS if c in df.columns), None)
+    if sex_col is None:
+        raise ValueError(f"NIH metadata has no sex column; found {list(df.columns)}")
+    df = df.rename(columns={sex_col: "sex"})
     paths = _index_images(Path(image_root), "*.png")
     df["path"] = df["Image Index"].map(lambda n: str(paths.get(n, "")))
     n_missing = int((df["path"] == "").sum())
