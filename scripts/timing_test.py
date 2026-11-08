@@ -192,13 +192,20 @@ def main() -> None:
                 img = Image.open(sample.loc[i, "path"]).convert("RGB").resize((a.size, a.size))
                 return (self.transform(img) if self.transform is not None else img), 0
 
+        # SelfClean's DINO trainer silently resumes from <work_dir>/.../model_best.pth and restores the
+        # *saved* config (including epochs), so a shared work_dir skips training. Use a fresh one per run.
+        work_dir = Path(a.out) / "selfclean_work" / rec["run_id"]
+        if work_dir.exists() and any(work_dir.iterdir()):
+            raise SystemExit(f"SelfClean work_dir {work_dir} is not empty; refusing to reuse a checkpoint")
+        work_dir.mkdir(parents=True, exist_ok=True)
+        rec["selfclean_work_dir"] = str(work_dir)
         t0 = time.perf_counter()
         sc = SelfClean()
         sc.run_on_dataset(dataset=copy.copy(DS()), epochs=a.selfclean_epochs, batch_size=a.batch_size,
-                          num_workers=a.workers, work_dir=str(Path(a.out) / "selfclean_work"))
+                          num_workers=a.workers, work_dir=str(work_dir))
         secs = time.perf_counter() - t0
         rec["result"] = {"sample_images": len(sample), "epochs": a.selfclean_epochs, "seconds_total": round(secs, 1),
-                         "note": "includes ranking step; extrapolate per image-epoch with care"}
+                         "note": "includes embedding and ranking; fresh work_dir"}
     rec["finished"] = datetime.now(timezone.utc).isoformat()
     Path(a.out).mkdir(parents=True, exist_ok=True)
     out = Path(a.out) / f"{rec['run_id']}.json"

@@ -138,3 +138,21 @@ Pod l269ota3uc02z2 ran from 20:52 to about 21:18 UTC, around USD 0.25. The boot 
 - 109 s per 2,000 image-epochs is at most about 0.055 s per image-epoch. This is an upper bound, because the fixed costs (start-up and ranking) are included.
 - SelfClean's default training is long. At that rate, 100 epochs on all 112,120 NIH images would take up to about 170 GPU hours, and on all 10,015 HAM10000 images up to about 15 GPU hours. This applies once per dataset under the fit-once design.
 - The upper bound is too loose to plan on. **Next:** time 1 epoch against 3 epochs on the same sample to separate the per-epoch cost from the fixed cost. Then fix the SelfClean epoch count and fitting pool in the pre-registration (the SelfClean paper's settings, UNVERIFIED until checked at source) before the freeze.
+
+## Timing test 5 (8 Nov 2026, not reportable; superseded): the results are invalid
+
+Pod btbe3nglx4ic4e ran from 22:04 to about 22:27 UTC, around USD 0.22.
+
+**Results.** The runs reported 123.6 s (NIH, 1 epoch), 110.5 s (NIH, 3 epochs), 102.0 s (HAM10000, 1 epoch) and 99.4 s (HAM10000, 3 epochs). Three epochs were no slower than one, so none of these runs trained.
+
+**Cause, from the SelfClean 0.0.39 source.** The DINO trainer (`core/src/trainers/dino_trainer.py`) looks for `model_best.pth` in the work directory. If it finds one, it loads the checkpoint *and replaces the requested configuration with the saved one, including the epoch count*. Every timing run shared one work directory. So:
+- Only the first run, test 4 on HAM10000, actually trained. Its 1 training epoch on 2,000 images took 712 s, per its progress bar.
+- Every later run (test 4 on NIH, and all of test 5) loaded that HAM10000 checkpoint and only computed embeddings and rankings, in about 100–125 s.
+- The NIH result in test 4 therefore came from a model trained on HAM10000.
+
+**Consequences for the study (pre-registration item before the freeze):**
+1. Every SelfClean fit must use a fresh, empty work directory, and the code must refuse to start otherwise. `timing_test.py` now does this, and the experiment code must too.
+2. Log each fit's checkpoint path and SHA-256, and confirm in its log that it trained from scratch ("Training from scratch").
+3. Add this to the failure-mode list: a stale checkpoint silently changes the detector and its settings, including across datasets.
+
+**The one valid number so far:** about 712 s for 1 DINO epoch on 2,000 HAM10000 images, which is about 0.36 s per image-epoch. This is far slower than classifier training. It may have been held back by first reads from the network volume or by CPU-bound multi-crop augmentation. Timing test 6 re-times it with a fresh work directory for each run.
