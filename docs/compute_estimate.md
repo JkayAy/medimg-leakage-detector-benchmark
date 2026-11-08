@@ -25,3 +25,20 @@
 - **Storage:** CheXpert v1.0 is a 471 GB download. The current 250 GB volume is too small. Either resize it or download, extract only the frontal validation and test images needed, and delete the zip.
 
 **Schedule.** GPU work starts only after Paper 2's pod has stopped. At 4–8 days of GPU time on one pod, the runs fit before the end of December if they start by about 7 December. Running two pods in parallel halves the wall-clock time at the same cost.
+
+## Chosen design (v0.4, 8 Nov 2026)
+
+There are 55 conditions × 3 seeds = 165 runs per dataset:
+- 25% of NIH patients;
+- 5 detectors on Type 3, with fastdup on Type 3 only;
+- Cleanlab control at one rate.
+
+Assumptions:
+- NIH subset run: 4–8 min, scaled from the timing test.
+- HAM10000 run: 3–5 min. This is untimed.
+
+Estimate:
+- **GPU: about 19–36 hours, or about USD 17–32.**
+- Not included: SelfClean fitting (untimed) and extra storage for CheXpert (roughly USD 15–20 a month while the zip is kept; this needs checking).
+- **Plan for USD 40–60 all in.**
+- The seed escalation rule could add up to 2 seeds to the primary cells only.
