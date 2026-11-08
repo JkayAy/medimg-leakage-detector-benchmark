@@ -120,3 +120,21 @@ Pod aczto11wtvsz2h ran from 20:14 to about 20:42 UTC, around USD 0.27. The boot 
 **Revised total for the v0.5 grid:** about 236–472 GPU hours, or **USD 135–270** at USD 0.57/h. SelfClean fitting is still not included.
 
 **Capacity note:** the first two create attempts on 8 Nov (about 19:45 and 19:50 UTC) were refused because no RTX PRO 4000 was free in EU-RO-1; the third succeeded at 20:14. Getting three pods at once for the grid may need retries or a second GPU type, which would have to be timed separately.
+
+## Timing test 4 (8 Nov 2026, not reportable; RTX PRO 4000 Blackwell, commit 109f451)
+
+Pod l269ota3uc02z2 ran from 20:52 to about 21:18 UTC, around USD 0.25. The boot script finished at 21:13.
+
+**SelfClean 0.0.39 now runs.** After the `dataset.transform` fix, both runs exited 0. Each fitted on a random sample of 2,000 images for 1 epoch, and the time includes SelfClean's ranking step.
+
+| Run | Dataset | Images | Epochs | Total seconds |
+| --- | --- | --- | --- | --- |
+| P3-TIMING-20261108-205431-selfclean | HAM10000 | 2,000 | 1 | 804.2 |
+| P3-TIMING-20261108-210948-selfclean | NIH | 2,000 | 1 | 109.3 |
+
+**The HAM10000 figure probably includes one-off set-up.** HAM10000 ran first in a fresh environment, and its images are smaller than NIH's. The likely one-off cost is SelfClean downloading its initial weights and the first CUDA initialisation, but **this is not confirmed**: the per-run log is on the volume at `/workspace/p3/logs/selfclean4_ham.log` and has not been read. Treat 109 s per 2,000 image-epochs as the working figure and 804 s as an upper bound.
+
+**What this means for the grid (planning only):**
+- 109 s per 2,000 image-epochs is at most about 0.055 s per image-epoch. This is an upper bound, because the fixed costs (start-up and ranking) are included.
+- SelfClean's default training is long. At that rate, 100 epochs on all 112,120 NIH images would take up to about 170 GPU hours, and on all 10,015 HAM10000 images up to about 15 GPU hours. This applies once per dataset under the fit-once design.
+- The upper bound is too loose to plan on. **Next:** time 1 epoch against 3 epochs on the same sample to separate the per-epoch cost from the fixed cost. Then fix the SelfClean epoch count and fitting pool in the pre-registration (the SelfClean paper's settings, UNVERIFIED until checked at source) before the freeze.
