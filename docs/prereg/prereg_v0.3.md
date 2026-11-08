@@ -15,6 +15,8 @@ v0.3 reframing (8 Nov 2026, after full-text novelty check, see `docs/related_wor
 
 Distinctness from other papers in the programme: Paper 1 asks how much of a cross-dataset generalisation gap leakage removal explains. This paper asks how well detectors remove leakage, measured by the inflation left behind. Real data is used to calibrate detectors and ground truth, not to make generalisation claims.
 
+Overlap guard with Paper 1 (both use NIH ChestX-ray14): Paper 3's headline is residual inflation after detector cleaning and its relation to detector recall. Paper 3 does not report a leaky-versus-clean NIH split comparison as a headline result, uses its own split files and run IDs (P3-), and reuses no Paper 1 code, checkpoints or results. Paper 1 is cited for the decomposition question.
+
 ## 2. NHS problem addressed
 
 **[PLACEHOLDER, UNVERIFIED]** One concrete problem to state in the introduction: an NHS trust or evaluator who reads published performance claims for imaging AI, or who curates local data for validation, needs to know whether an automated "dataset cleaning" step is enough to trust a reported result. The wording, and any statistic or policy reference, must come from a source verified before drafting. No NHS figures are asserted here.
@@ -78,7 +80,7 @@ One pre-specified architecture per modality, same recipe for every condition: **
 - It supports "cleaning works" for a cell if the upper bound is below delta.
 - Cells between are reported as inconclusive. All three outcomes are publishable. No threshold is changed after seeing results.
 
-**Primary comparisons (confirmatory):** H1 for the baseline at Type 3 across rates, H2 (SelfClean vs baseline) at the 10 per cent rate, Type 3, and H3 (residual inflation vs detector recall, Type 3). Everything else is labelled exploratory. **[DECIDED 8 Nov; extended in v0.3 — author to confirm]** Multiple-comparison handling: Holm correction across the primary comparisons (H1, H2 and H3, for each of the two datasets: six tests). Intervals are reported unadjusted alongside.
+**Primary comparisons (confirmatory):** H1 for the baseline at Type 3 across rates, H2 (SelfClean vs baseline) at the 10 per cent rate, Type 3, and H3 (residual inflation vs detector recall, Type 3). Everything else is labelled exploratory. **[DECIDED 8 Nov; six-test extension confirmed by author 8 Nov]** Multiple-comparison handling: Holm correction across the primary comparisons (H1, H2 and H3, for each of the two datasets: six tests). Intervals are reported unadjusted alongside.
 
 ## 7. Leakage checks before any training
 Run the protocol section 4 checklist on the reference split. Any pre-existing leakage in the source datasets is itself a confound: pre-existing near-duplicates between reference train and T are removed, with counts logged in the provenance log. The ID-masked ground truth does not cover leakage the IDs miss, which is stated as a limitation.
@@ -94,7 +96,7 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [ ] Verify dataset licences and versions at source and fill the register
 - [ ] Verify detector versions and code/weight licences
 - [x] Re-check the novelty claims against full texts (8 Nov 2026; see `docs/related_work.md`; Bär et al. withdrawn)
-- [ ] Author confirms v0.3 reframing and Holm over six tests
+- [x] Author confirmed v0.3 reframing and Holm over six tests (8 Nov 2026)
 - [ ] Verified NHS problem statement with source
 - [ ] Compute estimate (conditions x seeds x GPU hours) against the 31 Jan date
 - [ ] Power check: simulated or pilot-free estimate of seed and bootstrap noise relative to delta (no test-set tuning)
