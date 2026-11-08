@@ -1,0 +1,27 @@
+# Paper 3 compute estimate (8 Nov 2026, planning only)
+
+**Timing source:** the Paper 1 timing test P1-20261102-002 on the same pod type: DenseNet121, 224 px, RTX 4090, bf16, image cache. It ran at about 90 s per epoch on 78.5k images. This number is used only to budget; no Paper 1 result is used.
+
+**Assumptions:**
+- NIH run: about 15 min expected with early stopping (about 10 epochs). Worst case is 30 min, at the 20-epoch cap.
+- HAM10000 ResNet-50 run: 3–5 min. **This has not been timed.** Time it before committing.
+- Rate: USD 0.89/h (RunPod RTX 4090, 2 Nov 2026).
+
+| Design | Conditions per dataset | Seeds | Runs per dataset | GPU hours (both datasets) | Cost (USD) | Days on 1 GPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| Full grid (7 detectors × 3 types × 5 rates) | 118 | 5 | 590 | 177–344 | 158–306 | 7.4–14.3 |
+| Full grid | 118 | 3 | 354 | 106–206 | 95–184 | 4.4–8.6 |
+| **Lean grid (recommended)** | 64 | 5 | 320 | 96–187 | 85–166 | 4.0–7.8 |
+| Lean grid | 64 | 3 | 192 | 58–112 | 51–100 | 2.4–4.7 |
+
+**Lean grid:**
+- **Type 3 (real same-patient / same-lesion leakage):** all 7 detectors at rates 0, 1, 5, 10 and 25%. This covers everything H1–H3 need.
+- **Types 1 and 2 (exact and perturbed duplicates):** the hash baseline and SelfClean only, at the four non-zero rates. Every detector catches exact copies, so running all 7 there spends compute without informing the primary estimand.
+
+**Not yet included:**
+- **Detector fitting cost.** SelfClean trains its own self-supervised model, so it must be timed. The proposal is to fit each detector once per dataset on the fixed image pool, then score injected images by inference. Redrawing an injection then needs no refitting. This departs from SelfClean's default per-dataset use and must be stated as such.
+- **Reused training sets.** Where two detectors remove exactly the same images, the training-set hash is identical, so the run is reused rather than repeated. This can only lower the totals.
+- **External evaluation** on CheXpert and PAD-UFES-20 is inference only, so its cost is minor.
+- **Storage:** CheXpert v1.0 is a 471 GB download. The current 250 GB volume is too small. Either resize it or download, extract only the frontal validation and test images needed, and delete the zip.
+
+**Schedule.** GPU work starts only after Paper 2's pod has stopped. At 4–8 days of GPU time on one pod, the runs fit before the end of December if they start by about 7 December. Running two pods in parallel halves the wall-clock time at the same cost.
