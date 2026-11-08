@@ -179,13 +179,18 @@ def main() -> None:
                                              torchvision.transforms.ToTensor()])
 
         class DS(Dataset):
+            # SelfClean 0.0.39 injects its DINO augmentations by assigning dataset.transform
+            # (selfclean/utils/utils.py:_set_transform), so the dataset must expose and apply it.
+            def __init__(self):
+                self.transform = None
+
             def __len__(self):
                 return len(sample)
 
             def __getitem__(self, i):
                 from PIL import Image
-                # SelfClean applies its own DINO augmentations, which expect a PIL image, not a tensor
-                return Image.open(sample.loc[i, "path"]).convert("RGB").resize((a.size, a.size)), 0
+                img = Image.open(sample.loc[i, "path"]).convert("RGB").resize((a.size, a.size))
+                return (self.transform(img) if self.transform is not None else img), 0
 
         t0 = time.perf_counter()
         sc = SelfClean()

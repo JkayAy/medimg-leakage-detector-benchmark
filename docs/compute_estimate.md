@@ -93,3 +93,30 @@ Not timed yet:
 - Stock of RTX PRO 4000 in EU-RO-1 was LOW on 8 Nov.
 
 **Process note:** pods cannot stop themselves (runpodctl is not configured on the pod), so every run needs a scheduled stop check. In test 2 the pod sat idle for about 23 minutes before it was stopped.
+
+## Timing test 3 (8 Nov 2026, not reportable; RTX PRO 4000 Blackwell, commit 92a8b46)
+
+Pod aczto11wtvsz2h ran from 20:14 to about 20:42 UTC, around USD 0.27. The boot script finished at 20:26; the rest was idle time before the scheduled stop check.
+
+**Checks before use:**
+- The code archive's SHA-256 matched (c1a90395…2a2a).
+- Both HAM10000 image zips and the metadata file matched the SHA-256 values in `registers/provenance_log.md`.
+
+**HAM10000 image cache (224 px, RGB):**
+- 10,015 images from 7,470 lesion IDs, every image listed in the metadata found on disk.
+- Built in 25.1 s, after about 5 min to extract the zips (extraction now persists on the volume).
+- Manifest hash b3df4464…2685.
+- **2 byte-identical source files.** Pre-existing exact duplicates must be checked against lesion IDs and handled under prereg section 7 before any training. Record which pair they are and whether they share a lesion_id in the provenance log.
+
+**Cached training** (run P3-TIMING-20261108-202027-ham):
+- ResNet-50 on the HAM10000 training split (6,989 images, 70/10/20 lesion split): **688.6 images/s**, about **10.1 s per training epoch**.
+
+**SelfClean:** not timed again. Two separate faults:
+1. The import check in the boot script printed a SyntaxError. This was a shell-quoting bug in the check itself, not an import failure. Fixed.
+2. Both SelfClean runs failed in `default_collate` because the dataset returned PIL images. SelfClean 0.0.39 injects its augmentations by assigning `dataset.transform` (`selfclean/utils/utils.py`, `_set_transform`), so the dataset must have a `transform` attribute and apply it. Fixed in `scripts/timing_test.py`; needs a short re-run.
+
+**Revised HAM10000 per-run estimate:** about 2–4 min (10–20 epochs at about 10 s, plus validation and start-up), against the 6 min assumed before. For 590 runs that is about 20–39 GPU hours.
+
+**Revised total for the v0.5 grid:** about 236–472 GPU hours, or **USD 135–270** at USD 0.57/h. SelfClean fitting is still not included.
+
+**Capacity note:** the first two create attempts on 8 Nov (about 19:45 and 19:50 UTC) were refused because no RTX PRO 4000 was free in EU-RO-1; the third succeeded at 20:14. Getting three pods at once for the grid may need retries or a second GPU type, which would have to be timed separately.

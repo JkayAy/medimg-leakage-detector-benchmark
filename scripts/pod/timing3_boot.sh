@@ -24,7 +24,7 @@ if ! $P/sc311/bin/python -c "import selfclean" 2>/dev/null; then
   pip install -q uv >> $L/pip.log 2>&1
   uv venv -q --clear -p 3.11 $P/sc311 && VIRTUAL_ENV=$P/sc311 uv pip install -q selfclean==0.0.39 torch torchvision pandas pillow >> $L/pip.log 2>&1
 fi
-echo "P3BOOT selfclean import $($P/sc311/bin/python -c 'import selfclean; print(\"ok\")' 2>&1 | tail -1)"
+echo "P3BOOT selfclean import $($P/sc311/bin/python -c 'import selfclean; print(1)' 2>&1 | tail -1)"
 CSV=$(find /workspace -maxdepth 5 -name Data_Entry_2017_v2020.csv -not -path "$P/*" -print -quit)
 F=$(find /workspace -maxdepth 6 -name 00000001_000.png -not -path "$P/*" -print -quit)
 IMGROOT=$(dirname "$(dirname "$(dirname "$F")")")
