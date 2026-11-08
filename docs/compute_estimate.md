@@ -156,3 +156,27 @@ Pod btbe3nglx4ic4e ran from 22:04 to about 22:27 UTC, around USD 0.22.
 3. Add this to the failure-mode list: a stale checkpoint silently changes the detector and its settings, including across datasets.
 
 **The one valid number so far:** about 712 s for 1 DINO epoch on 2,000 HAM10000 images, which is about 0.36 s per image-epoch. This is far slower than classifier training. It may have been held back by first reads from the network volume or by CPU-bound multi-crop augmentation. Timing test 6 re-times it with a fresh work directory for each run.
+
+## Timing test 6 (8 Nov 2026, not reportable; RTX PRO 4000 Blackwell, commit 0097f58)
+
+Pod tealfwz76f0jli ran from 22:29 to 23:53 UTC, around USD 0.80. Every run used a fresh, empty SelfClean work directory. Each run was SelfClean 0.0.39 with default DINO settings (ViT starting from ImageNet DINO weights, 2 global + 12 local crops), batch 64, 10 data-loader workers, on a random sample of 2,000 images resized to 224 px by our dataset class.
+
+| Dataset | Epochs | Total seconds |
+| --- | --- | --- |
+| NIH | 1 | 792.9 |
+| NIH | 3 | 2,078.3 |
+| HAM10000 | 1 | 754.9 |
+| HAM10000 | 3 | not run (pod terminated early, see below) |
+
+**NIH breakdown:**
+- Per epoch: (2,078.3 − 792.9) / 2 = **642.7 s per 2,000 images**, about **3.1 images/s**.
+- Fixed cost (start-up, embedding and ranking): 792.9 − 642.7 = **about 150 s** on 2,000 images. The embedding and ranking part grows with N.
+
+HAM10000 at 1 epoch (754.9 s) is within 5% of NIH, even though the source images differ in format and size. Both are resized to 224 px before SelfClean's augmentations, so decoding the source files is not the bottleneck. The HAM10000 3-epoch run was stopped because it would not have changed this conclusion.
+
+**Projection at the current throughput (10 epochs, the `run_on_dataset` default; planning only):**
+- NIH, all 112,120 images: about 100 GPU hours, about USD 57.
+- HAM10000, all 10,015 images: about 9 GPU hours, about USD 5.
+- Both apply once per dataset under the fit-once design.
+
+**This throughput is suspect.** 3 images/s is about 43 crops/s through a small ViT, which is orders of magnitude below what this GPU should manage. The likely bottleneck is the CPU: 14 PIL crops per image across 10 workers, possibly with too many torch threads in each worker. **Next step, before accepting the cost:** one profiling run that logs GPU and CPU use, tries `torch.set_num_threads(1)` in workers and different worker counts, and tries feeding the 224 px cache. Then choose the SelfClean epoch count and fitting pool and write them into the pre-registration.
