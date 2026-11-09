@@ -68,3 +68,19 @@ def test_threshold_requires_leakage():
 
 def test_average_precision_known_value():
     assert average_precision(np.array([0.9, 0.8, 0.7]), np.array([1, 0, 1])) == pytest.approx((1 + 2 / 3) / 2)
+
+
+def test_max_cosine_and_phash_embedding():
+    from medimg_leakage.detectors.embedding import PhashEmbedding, max_cosine
+
+    rng = np.random.default_rng(0)
+    r = rng.normal(size=(10, 16))
+    q = np.vstack([r[:3] * 2.0, rng.normal(size=(5, 16))])
+    s = max_cosine(q, r)
+    assert np.allclose(s[:3], 1.0, atol=1e-5) and (s[3:] < 0.99).all()
+
+    T = [smooth_image(i) for i in range(10)]
+    fake = lambda arrs: np.stack([np.r_[a.mean(), a.std(), a[::8, ::8].ravel()[:6]] for a in arrs])  # noqa: E731
+    d = PhashEmbedding(fake)
+    sc = d.score([T[0].copy(), smooth_image(500)], T)
+    assert sc[0] == 1.0 and sc[1] < 1.0
