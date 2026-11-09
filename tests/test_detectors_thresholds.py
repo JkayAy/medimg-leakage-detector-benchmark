@@ -1,0 +1,70 @@
+"""Tests for the hash baseline and the pre-registered threshold rule (synthetic images only)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from medimg_leakage.detectors.hashing import HashBaseline, min_hamming  # noqa: E402
+from medimg_leakage.inject import apply_perturbation  # noqa: E402
+from medimg_leakage.thresholds import average_precision, choose_threshold, pr_at  # noqa: E402
+
+
+def smooth_image(seed, size=96):
+    """Low-frequency random image so pHash is meaningful (pure noise has unstable hashes)."""
+    rng = np.random.default_rng(seed)
+    small = rng.integers(0, 256, size=(8, 8), dtype=np.uint8)
+    return np.asarray(Image.fromarray(small).resize((size, size), Image.BICUBIC))
+
+
+def test_min_hamming_matches_bruteforce():
+    rng = np.random.default_rng(0)
+    q = rng.integers(0, 256, size=(37, 8), dtype=np.uint8)
+    r = rng.integers(0, 256, size=(11, 8), dtype=np.uint8)
+    brute = np.array([min(int(np.unpackbits(a ^ b).sum()) for b in r) for a in q])
+    assert (min_hamming(q, r, chunk=5) == brute).all()
+
+
+def test_hash_baseline_ranks_duplicates_above_unrelated():
+    T = [smooth_image(i) for i in range(20)]
+    exact = [T[i].copy() for i in range(5)]
+    spec = {"jpeg_quality": 75, "resize_scale": 0.85, "crop_frac": 0.02, "brightness": 1.05, "contrast": 0.95}
+    near = [np.asarray(apply_perturbation(Image.fromarray(T[i]), spec)) for i in range(5, 10)]
+    clean = [smooth_image(1000 + i) for i in range(30)]
+    s = HashBaseline().score(exact + near + clean, T)
+    assert (s[:5] == 1.0).all()
+    assert np.median(s[5:10]) > np.median(s[10:])
+
+
+def test_threshold_rule_picks_max_recall_at_precision():
+    scores = np.array([0.99, 0.98, 0.97, 0.96, 0.95, 0.90, 0.80, 0.70])
+    leak = np.array([1, 1, 1, 0, 1, 1, 0, 0])
+    r = choose_threshold(scores, leak, 0.8)
+    p, rec, _ = pr_at(scores, leak, r["threshold"])
+    assert not r["flag"] and p >= 0.8 and r["threshold"] == 0.90 and rec == 1.0
+
+
+def test_threshold_rule_flags_when_unreachable():
+    scores = np.array([0.9, 0.8, 0.7, 0.6])
+    leak = np.array([0, 1, 0, 0])
+    r = choose_threshold(scores, leak, 0.9)
+    assert r["flag"] and r["precision"] == 0.5
+
+
+def test_threshold_rule_handles_ties_as_one_cut():
+    scores = np.array([1.0, 1.0, 1.0, 0.5])
+    leak = np.array([1, 1, 0, 0])
+    r = choose_threshold(scores, leak, 0.9)
+    assert r["flag"]  # the tie block at 1.0 cannot be split, so precision 2/3 is the best available
+
+
+def test_threshold_requires_leakage():
+    with pytest.raises(ValueError):
+        choose_threshold(np.array([0.1, 0.2]), np.array([0, 0]))
+
+
+def test_average_precision_known_value():
+    assert average_precision(np.array([0.9, 0.8, 0.7]), np.array([1, 0, 1])) == pytest.approx((1 + 2 / 3) / 2)
