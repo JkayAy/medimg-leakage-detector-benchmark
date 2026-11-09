@@ -170,6 +170,7 @@ def main() -> None:
     else:
         import copy
 
+        import numpy as np
         import torchvision
         from selfclean import SelfClean
         from torch.utils.data import Dataset
@@ -189,7 +190,10 @@ def main() -> None:
 
             def __getitem__(self, i):
                 from PIL import Image
-                img = Image.open(sample.loc[i, "path"]).convert("RGB").resize((a.size, a.size))
+                if cache is not None:  # pre-resized 224 px cache from build_cache.py
+                    img = Image.fromarray(np.asarray(cache[int(sample.loc[i, "cache_row"])])).convert("RGB")
+                else:
+                    img = Image.open(sample.loc[i, "path"]).convert("RGB").resize((a.size, a.size))
                 return (self.transform(img) if self.transform is not None else img), 0
 
         # SelfClean's DINO trainer silently resumes from <work_dir>/.../model_best.pth and restores the
@@ -199,6 +203,8 @@ def main() -> None:
             raise SystemExit(f"SelfClean work_dir {work_dir} is not empty; refusing to reuse a checkpoint")
         work_dir.mkdir(parents=True, exist_ok=True)
         rec["selfclean_work_dir"] = str(work_dir)
+        rec["selfclean_input"] = "cache" if cache is not None else "source files"
+        rec["thread_env"] = {k: os.environ.get(k) for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS")}
         t0 = time.perf_counter()
         sc = SelfClean()
         sc.run_on_dataset(dataset=copy.copy(DS()), epochs=a.selfclean_epochs, batch_size=a.batch_size,
