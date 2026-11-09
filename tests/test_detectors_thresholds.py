@@ -84,3 +84,20 @@ def test_max_cosine_and_phash_embedding():
     d = PhashEmbedding(fake)
     sc = d.score([T[0].copy(), smooth_image(500)], T)
     assert sc[0] == 1.0 and sc[1] < 1.0
+
+
+def test_cleanlab_control_flags_flipped_labels():
+    from medimg_leakage.detectors.cleanlab_control import CleanlabControl
+
+    rng = np.random.default_rng(0)
+    n = 300
+    y = rng.integers(0, 2, n)
+    X = rng.normal(size=(n, 5)) + 3.0 * y[:, None]
+    flipped = y.copy()
+    flipped[:15] = 1 - flipped[:15]
+    c = CleanlabControl(embed=lambda a: np.asarray(a), folds=5)
+    s = c.score_labels(list(X), flipped, multilabel=False)
+    assert s[:15].mean() > s[15:].mean() + 0.3
+    Ym = np.stack([flipped, y], 1)
+    sm = c.score_labels(list(X), Ym, multilabel=True)
+    assert sm.shape == (n,) and sm[:15].mean() > sm[15:].mean()
