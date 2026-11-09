@@ -180,3 +180,23 @@ HAM10000 at 1 epoch (754.9 s) is within 5% of NIH, even though the source images
 - Both apply once per dataset under the fit-once design.
 
 **This throughput is suspect.** 3 images/s is about 43 crops/s through a small ViT, which is orders of magnitude below what this GPU should manage. The likely bottleneck is the CPU: 14 PIL crops per image across 10 workers, possibly with too many torch threads in each worker. **Next step, before accepting the cost:** one profiling run that logs GPU and CPU use, tries `torch.set_num_threads(1)` in workers and different worker counts, and tries feeding the 224 px cache. Then choose the SelfClean epoch count and fitting pool and write them into the pre-registration.
+
+## Timing test 7: SelfClean profiling (9 Nov 2026, not reportable; RTX PRO 4500 Blackwell, 28 vCPU)
+
+Pod lbcww6jov3f0tz ran from 18:41 to about 19:10 UTC, around USD 0.35. Code commit b45e3f4, boot script 7621034. The run moved to the RTX PRO 4500 with the author's agreement after four RTX PRO 4000 attempts failed for lack of capacity (12:58–13:48 UTC). Each variant was NIH, 600 images, 1 epoch, fresh work directory. GPU use was sampled every 2 s with nvidia-smi and CPU use with vmstat.
+
+| Variant | Workers | Threads per worker | Input | GPU use (mean) | CPU idle (host) | Total seconds |
+| --- | --- | --- | --- | --- | --- | --- |
+| A baseline | 10 | default | source PNGs | 1% | 86% | 221.7 |
+| B | 10 | 1 | source PNGs | 0% | 87% | 236.9 |
+| C | 10 | 1 | 224 px cache | 1% | 87% | 207.8 |
+| D | 24 | 1 | 224 px cache | 2% | 87% | 184.7 |
+
+**Result: the bottleneck is neither the GPU nor CPU compute.** The GPU is almost idle, and the CPU is mostly idle, even allowing for the fact that vmstat measures over the host's 112 cores rather than the pod's 28. Limiting threads (A→B) changed nothing. Reading from the cache (B→C) and adding workers (C→D) helped by only about 10–20%. The training epoch alone took about 170–190 s for 600 images, roughly 3.5 images/s, the same rate as before.
+
+The thread-oversubscription hypothesis is ruled out. Something in SelfClean 0.0.39's training loop is waiting or running serially. Candidates, none confirmed:
+- per-step synchronisation (`.cpu()` copies for the student/teacher accuracy each step);
+- the data loader's worker start-up or `pin_memory` with a `DistributedSampler`;
+- a slow path in the pretrained `imagenet_dino` backbone.
+
+Next step: one short run with py-spy stack sampling of the main process and one worker during the epoch, to find where the time goes before choosing a fix. Until then the planning figure stays at about 0.3 s per image-epoch, which gives up to about 100 GPU hours for 10 epochs on all of NIH.
