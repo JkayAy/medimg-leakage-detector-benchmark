@@ -1,6 +1,6 @@
 #!/bin/bash
 # Paper 3 timing test 7: profile SelfClean throughput (CPU vs GPU bound). NIH, 600-image sample, 1 epoch,
-# fresh work_dir per run. Variants: baseline; 1 thread per worker; + 224 px cache; + 12 workers. Not reportable.
+# fresh work_dir per run. Variants: baseline; 1 thread per worker; + 224 px cache; + 24 workers (RTX PRO 4500, 28 vCPU). Not reportable.
 set -u
 P=/workspace/p3; L=$P/logs; mkdir -p $L $P/timing
 echo "P3BOOT start $(date -u +%FT%TZ) pod=${RUNPOD_POD_ID:-?} nproc=$(nproc)"
@@ -30,5 +30,5 @@ run() { # name workers threads cacheflag
 run A_baseline 10 default ""
 run B_1thread 10 1 ""
 run C_1thread_cache 10 1 "--cache-dir $P/cache"
-run D_1thread_cache_w12 12 1 "--cache-dir $P/cache"
+run D_1thread_cache_w24 24 1 "--cache-dir $P/cache"
 echo "P3BOOT ALL_DONE $(date -u +%FT%TZ)"
