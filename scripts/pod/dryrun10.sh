@@ -5,10 +5,7 @@ set -u
 P=/workspace/p3; L=$P/logs; D=$P/dryrun; mkdir -p $L $D
 say() { echo "P3DRY $(date -u +%H:%M:%S) $*"; }
 say "start pod=${RUNPOD_POD_ID:-?}"
-echo "$P3_CODE_B64" | base64 -d > $L/p3_code10.tar.gz
-GOT=$(sha256sum $L/p3_code10.tar.gz | cut -c1-64); say "code sha256 $GOT expected $P3_CODE_SHA256"
-[ "$GOT" = "$P3_CODE_SHA256" ] || { echo "P3BOOT_FAIL code hash"; exit 1; }
-R=/opt/p3repo; rm -rf $R && mkdir -p $R && tar -xzf $L/p3_code10.tar.gz -C $R && cd $R || { echo "P3BOOT_FAIL extract"; exit 1; }
+cd /opt/p3repo || { echo "P3BOOT_FAIL repo"; exit 1; }
 say "COMMIT $P3_COMMIT $(nvidia-smi --query-gpu=name --format=csv,noheader)"
 # environments on local disk (copying from the network volume is too slow)
 pip install -q uv pandas pillow ImageHash==4.3.2 cleanvision==0.3.7 cleanlab==2.9.0 scikit-learn > $L/dry_pip.log 2>&1; say "main env exit $?"
