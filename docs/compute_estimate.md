@@ -257,3 +257,58 @@ SelfClean is no longer a material part of the compute budget.
 **New risk: SelfClean's own ranking step.** As far as the source shows, SelfClean builds a full pairwise distance matrix over the fitted set for its ranking. That is N² values, about 12.6 billion for all of NIH (tens of GB), so it is likely infeasible there. **Proposed:** use the fitted SelfClean backbone as an embedder in our own `EmbeddingDetector`, which scores each training image by its maximum similarity to T in chunks, and skip SelfClean's full-matrix ranking. This uses SelfClean's learned representation, which is the part being benchmarked, with the same scoring rule as the other embedding detectors. It must be stated as a deviation from SelfClean's end-to-end tool. To check before the freeze: SelfClean's memory use at N = 20,000 or more, and how its paper scores near-duplicates (UNVERIFIED).
 
 **Operational fix:** copying the 5.9 GB SelfClean environment off the network volume took 897 s. Grid pods will install it onto local disk with uv instead, which takes minutes.
+
+## Dry run 10 (10 Nov 2026, NOT REPORTABLE; RTX PRO 4500 Blackwell, commit 9a6e39f)
+
+Pod kldi06b3u2bphm (EU-RO-1, USD 0.72/h) ran from 17:02 to 21:15 UTC, about 4.2 h or **USD 3.04**. Code was cloned on the pod at the exact commit with the read-only token (RunPod secret); HEAD and a clean tree were verified. All runs were logged with `--stage dryrun` and are marked NOT REPORTABLE. Purpose: check the whole pipeline on the real split and time every step. One seed (0), leakage type 3 at 10% only.
+
+**Disclosure for the pre-registration.** This dry run evaluated classifiers on the real test split T. Its numbers must not be used to change any hypothesis, the margin delta, the rates, the threshold rule or the detector set. Only engineering changes (speed, logging) follow from it. The pre-registration will state that this dry run took place and list what it changed.
+
+### Step timings
+
+| Step | HAM10000 | NIH |
+|---|---|---|
+| Environments (main, SelfClean, fastdup; local disk, uv) | 2.5 min, once | – |
+| Item list | 1 s (12,105 keys) | 4 s (128,715 keys) |
+| SelfClean fit (10 epochs) + embed | 473 s (fit 450 s, 10,015 images) | 4,753 s (fit 4,683 s, 112,120 images) |
+| fastdup | 539 s (PNG write 326 s) | 3,378 s (PNG write 818 s; rest CPU feature extraction, GPU idle) |
+| ImageNet ResNet-50 embed | 42 s | 172 s |
+| Siamese linker train + embed | 85 s (1,173 train lesions with ≥2 images) | 352 s (8,041 train patients with ≥2 images) |
+| One classifier run (train + evaluate) | 49–73 s | 665–997 s |
+
+SelfClean on NIH took 78 min against the 2.8 h estimate from test 9 (that test used 2,000 images; per-image throughput rises at scale). The NIH hash-baseline run took 997 s against 670–760 s for the others: the extra is live pHash scoring against T; scores are cached for later conditions.
+
+### Results (one seed; not reportable)
+
+Macro AUROC with group-bootstrap 95% CI (2,000 resamples).
+
+| Condition | HAM10000 | Flagged / true leaks / clean removed | NIH | Flagged / true / clean |
+|---|---|---|---|---|
+| Reference (no leakage) | 0.959 [0.950, 0.967] | – | 0.839 [0.831, 0.845] | – |
+| Type 3, 10%, uncleaned | 0.968 [0.960, 0.975] | 161 injected | 0.841 [0.834, 0.848] | 1,277 injected |
+| Hash baseline | 0.963 | 61 / 7 / 54 | 0.843 | 5 / 1 / 4 |
+| pHash + ImageNet embedding | 0.968 (reused uncleaned run) | 0 / 0 / 0 | not run | |
+| SelfClean (embeddings, max-cosine) | 0.962 | 1 / 1 / 0 | 0.844 | 72 / 8 / 64 |
+| fastdup (embeddings, max-cosine) | 0.969 | 35 / 12 / 23 | not run | |
+| CleanVision | exit 0; result line hidden by tqdm (on volume) | | not run | |
+| Siamese linker | 0.968 | 4 / 3 / 1 | not run | |
+| Cleanlab control (budget = hash baseline) | 0.962 | 61 / 1 / 60 | stopped (old code) | |
+
+Run IDs P3-20261110-001 to -013 (HAM -001 to -009, NIH -010 to -013).
+
+### What the dry run showed (engineering and design, not results)
+
+1. **The pipeline runs end to end** on both datasets: split, injection, all detector embeddings, calibration, cleaning, training, bootstrap evaluation, logging and run reuse (the pHash + ImageNet condition removed nothing, so its identical training set reused the uncleaned run in 15 s).
+2. **Type 3 detection is weak at the calibrated thresholds**: no detector removed more than 12 of 161 (HAM10000) or 8 of 1,277 (NIH) injected same-patient images. This is the case Paper 3 studies; nothing more is concluded from one seed.
+3. **The calibration-mix threshold does not carry its precision to type-3-only conditions.** Thresholds are set on a calibration mix of types 1–3 at 10% for precision ≥ 0.9. On HAM10000 type 3 the hash baseline's precision was 7/61 = 0.11, and SelfClean's on NIH 8/72 = 0.11. Precision depends on the leak type mix and prevalence. Proposed pre-registration wording (author to decide): keep one threshold per detector (a user does not know the leak type), report achieved precision and clean images removed for every condition, and add a sensitivity analysis at each tool's default threshold.
+4. **NIH hash baseline flagged 4 clean images at score 1.0** (pHash distance 0 or identical bytes to a T image from another patient). To check before the freeze: list these pairs and record them in the provenance log, as for the HAM10000 duplicate pairs.
+5. **Seed noise versus delta.** Differences between conditions here are of the order of 0.002–0.009 AUROC, and the cleaned NIH runs scored slightly above the uncleaned one, which is seed-level noise. The grid's 5 seeds and paired bootstrap are needed; the pre-registration power check (item still open) should be done by simulation, not from these numbers.
+6. **Cleanlab control was too slow**: 1,102 s on HAM10000 with a 2,048-d logistic regression; NIH (14 labels × 5 folds × ~70k rows) would take hours. Fixed in eaa734c: reuse the precomputed ImageNet features; per fold, a scaler and PCA (256 components) fitted on the training part only. One NIH-sized fold fit now takes about 9 s on CPU. The NIH Cleanlab step was not run (the pod had the old code) and was stopped.
+7. **Log extraction**: tqdm carriage returns hid CleanVision's result line; fixed in 11a9d76.
+
+### Revised full-grid estimate (v0.5 design, 590 runs per dataset)
+
+- NIH: 11–17 min per run → about 110–170 GPU h, plus one SelfClean fit (1.3 h) and fastdup (0.9 h, CPU-bound).
+- HAM10000: about 1–1.2 min per run → about 10–12 GPU h.
+- **Total about 125–185 GPU h, about USD 90–135 at USD 0.72/h** (RTX PRO 4500), against 275–490 GPU h in the earlier estimate. Run reuse can only lower this.
+- On 3 pods: about 2–3 days wall clock, if capacity is available.
