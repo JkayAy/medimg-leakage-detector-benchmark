@@ -101,3 +101,37 @@ def test_cleanlab_control_flags_flipped_labels():
     Ym = np.stack([flipped, y], 1)
     sm = c.score_labels(list(X), Ym, multilabel=True)
     assert sm.shape == (n,) and sm[:15].mean() > sm[15:].mean()
+
+
+def test_precomputed_score_fn_and_items(tmp_path):
+    import json as _json
+
+    import pandas as pd
+
+    from medimg_leakage.detectors.precomputed import items_frame, load_embeddings, score_fn_from_embeddings
+
+    f = pd.DataFrame({"image_id": ["a", "b", "b"], "cache_row": [0, 1, 1],
+                      "perturb": ["", "", '{"x": 1}']})
+    items = items_frame([f], "image_id")
+    assert list(items["key"]) == ["a", "b", 'b|{"x": 1}']
+    items.to_csv(tmp_path / "items.csv", index=False)
+    emb = np.array([[1, 0], [0, 1], [0.1, 1]], dtype=np.float32)
+    np.save(tmp_path / "e.npy", emb)
+    E = load_embeddings(tmp_path / "items.csv", tmp_path / "e.npy")
+    fn = score_fn_from_embeddings(E, ["b"])
+    s = fn(["a", 'b|{"x": 1}'])
+    assert s[0] < 0.1 and s[1] > 0.99
+    (tmp_path / "e.json").write_text(_json.dumps({"keys_sha256": "wrong"}))
+    with pytest.raises(ValueError):
+        load_embeddings(tmp_path / "items.csv", tmp_path / "e.npy")
+
+
+def test_cleanvision_detector_levels():
+    pytest.importorskip("cleanvision")
+    from medimg_leakage.detectors.cleanvision_det import CleanVisionDetector
+
+    T = [smooth_image(i) for i in range(8)]
+    exact = T[0].copy()
+    clean = smooth_image(900)
+    s = CleanVisionDetector().score([exact, clean], T)
+    assert s[0] == 1.0 and s[1] == 0.0

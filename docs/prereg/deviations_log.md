@@ -13,3 +13,7 @@ Pre-freeze v0.5 (8 Nov 2026, author instruction: "quality, acceptability, publis
 ## 2026-11-10: SelfClean anomaly mode disabled (pre-freeze, implementation)
 
 SelfClean 0.0.39 turns on PyTorch autograd anomaly detection unconditionally (base_trainer.py line 95). Profiling (timing test 8, docs/compute_estimate.md) showed it takes about 95% of training time on our set-up. We disable it before SelfClean builds its trainer. Anomaly detection only adds debugging checks and stack traces, so the model's computation is unchanged. Every SelfClean run logs whether anomaly mode was on. Reason: makes full-dataset SelfClean fits feasible without changing the method.
+
+## 2026-11-10: SelfClean and fastdup scored by max-cosine of their embeddings (pre-freeze; author approved 10 Nov)
+
+SelfClean's own ranking builds an all-pairs distance matrix (N² values, about 12.6 billion for NIH), which is infeasible at our scale. fastdup's similarity table is an approximate k-nearest-neighbour list, which can miss the nearest test image. For both tools we keep each tool's representation: SelfClean's DINO backbone, fitted once per dataset on the fixed image pool, and fastdup's built-in feature model. We then score every training image by its exact maximum cosine similarity to T. This is the same rule used by the pHash+embedding detector. The paper will state this as "tool representation, common scoring rule", not as running each tool end to end. Code: `scripts/selfclean_embed.py`, `scripts/fastdup_embed.py`, `src/medimg_leakage/detectors/precomputed.py`.
