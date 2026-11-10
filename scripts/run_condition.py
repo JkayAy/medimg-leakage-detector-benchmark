@@ -97,9 +97,16 @@ def main() -> None:
         from medimg_leakage.detectors.embedding import torchvision_embedder
         from medimg_leakage.train import load_image
         Y = leaky[cfg["labels"]].to_numpy() if cfg["multilabel"] else leaky["label"].to_numpy()
-        arrs = [load_image(cache, int(r), p) for r, p in zip(leaky["cache_row"], leaky["perturb"].fillna(""))]
-        s = CleanlabControl(torchvision_embedder("resnet50"), seed=a.seed).score_labels(arrs, Y, cfg["multilabel"])
         from medimg_leakage.condition import row_key
+        cl = CleanlabControl(torchvision_embedder("resnet50"), seed=a.seed)
+        inet = emb_dir / "imagenet"
+        if (inet / "emb.npy").is_file():  # same ImageNet ResNet-50 features, computed once per dataset
+            E = load_embeddings(inet / "items.csv", inet / "emb.npy")
+            X = np.stack([E[row_key(i, p)] for i, p in zip(leaky[image_col], leaky["perturb"].fillna(""))])
+            s = cl.score_features(X, Y, cfg["multilabel"])
+        else:
+            arrs = [load_image(cache, int(r), p) for r, p in zip(leaky["cache_row"], leaky["perturb"].fillna(""))]
+            s = cl.score_labels(arrs, Y, cfg["multilabel"])
         smap = {row_key(i, p): v for i, p, v in zip(leaky[image_col], leaky["perturb"].fillna(""), s)}
         score_fns["cleanlab"] = lambda keys: [smap[k] for k in keys]
         thresholds["cleanlab"] = float(np.sort(s)[::-1][budget - 1]) if budget > 0 else float("inf")
