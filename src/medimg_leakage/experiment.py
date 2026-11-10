@@ -1,0 +1,188 @@
+"""One logged Paper 3 run: build the condition, train the fixed classifier, evaluate on T (prereg v0.5).
+
+Kept separate from the CLI (scripts/run_condition.py) so that it can be tested on synthetic data.
+Everything that is fixed per dataset (reference split, detector thresholds, detector scores against T) is
+computed once, saved under <out>/<dataset>/ with hashes, and reused by every condition.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .condition import Condition, build_condition, calibrate, row_key, training_set_hash
+from .data import NIH_LABELS
+from .metrics import auroc, brier, ece, group_bootstrap, macro_auroc, one_hot
+from .splits import check_split, reference_split
+
+SPLIT_SEED = 20261108
+DATASETS = {
+    "nih": {"image_col": "Image Index", "arch": "densenet121", "multilabel": True, "labels": NIH_LABELS,
+            "n_out": len(NIH_LABELS), "age_col": "Patient Age"},
+    "ham": {"image_col": "image_id", "arch": "resnet50", "multilabel": False, "labels": [], "n_out": 7,
+            "age_col": "age"},
+}
+AGE_BANDS = [0, 18, 40, 60, 80, 200]  # [0,18) [18,40) [40,60) [60,80) [80,+)
+
+
+def load_index(cache_dir: str | Path, dataset: str, size: int = 224) -> pd.DataFrame:
+    df = pd.read_csv(Path(cache_dir) / f"{dataset}_{size}_index.csv")
+    age = pd.to_numeric(df[DATASETS[dataset]["age_col"]], errors="coerce")
+    df["age_band"] = pd.cut(age, AGE_BANDS, right=False, labels=["<18", "18-39", "40-59", "60-79", "80+"]).astype(str)
+    df["sex"] = df["sex"].astype(str)
+    return df
+
+
+def frame_sha(frame: pd.DataFrame, cols: list[str]) -> str:
+    return hashlib.sha256(pd.util.hash_pandas_object(frame[cols], index=False).values.tobytes()).hexdigest()
+
+
+def get_split(df: pd.DataFrame, dataset: str, work: Path) -> tuple[dict[str, pd.DataFrame], str]:
+    """Reference split, computed once and saved (protocol: split files are saved and hashed)."""
+    image_col = DATASETS[dataset]["image_col"]
+    path = work / "split.csv"
+    if path.is_file():
+        role_df = pd.read_csv(path)
+        role = df[image_col].map(dict(zip(role_df[image_col], role_df["role"])))
+    else:
+        role = reference_split(df, seed=SPLIT_SEED, image_col=image_col)
+        work.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({image_col: df[image_col], "group_id": df["group_id"], "role": role}).to_csv(path, index=False)
+    counts = check_split(df, role)
+    (work / "split_counts.json").write_text(json.dumps(counts, indent=2))
+    split_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+    parts = {r: df[role == r].reset_index(drop=True) for r in sorted(role.unique())}
+    return parts, split_hash
+
+
+class ScoreStore:
+    """Persistent key -> score map for one (detector, reference set). Scores depend only on the image (and
+    perturbation) and the fixed reference set, so they are shared by every condition and seed."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.d: dict[str, float] = json.loads(path.read_text()) if path.is_file() else {}
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.d))
+        tmp.replace(self.path)
+
+
+def live_score_fn(detector, cache, lookup: dict[str, tuple[int, str]], reference: pd.DataFrame):
+    """score_fn(keys) for detectors that work on pixel arrays (hash baseline, CleanVision, ...)."""
+    from .train import load_image
+
+    refs = [load_image(cache, int(r), "") for r in reference["cache_row"]]
+
+    def fn(keys):
+        arrs = [load_image(cache, *lookup[k]) for k in keys]
+        return detector.score(arrs, refs)
+
+    return fn
+
+
+def lookup_for(frames: list[pd.DataFrame], image_col: str) -> dict[str, tuple[int, str]]:
+    out = {}
+    for f in frames:
+        pert = f["perturb"].fillna("") if "perturb" in f else pd.Series("", index=f.index)
+        for img, row, p in zip(f[image_col], f["cache_row"], pert):
+            out[row_key(img, p)] = (int(row), p)
+    return out
+
+
+def evaluate(test: pd.DataFrame, probs: np.ndarray, dataset: str, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Macro AUROC with group bootstrap CI, calibration, and subgroup AUROC on T (protocol sections 5-7)."""
+    cfg = DATASETS[dataset]
+    Y = test[cfg["labels"]].to_numpy() if cfg["multilabel"] else one_hot(test["label"].to_numpy(), cfg["n_out"])
+    g = test["group_id"].to_numpy()
+    m = lambda yy, pp: macro_auroc(yy, pp)[0]  # noqa: E731
+    out = {"n_images": int(len(test)), "n_groups": int(test["group_id"].nunique()),
+           "macro_auroc": group_bootstrap(m, g, Y, probs, n=n_boot, seed=seed),
+           "labels_used": macro_auroc(Y, probs)[1],
+           "ece_mean": float(np.mean([ece(Y[:, j], probs[:, j]) for j in range(Y.shape[1])])),
+           "brier_mean": float(np.mean([brier(Y[:, j], probs[:, j]) for j in range(Y.shape[1])])),
+           "per_label_auroc": {(cfg["labels"][j] if cfg["multilabel"] else str(j)): auroc(Y[:, j], probs[:, j])
+                               for j in range(Y.shape[1])}}
+    subs = {}
+    for col in ("sex", "age_band"):
+        for val, idx in test.groupby(col).indices.items():
+            n_pos = int(Y[idx].sum())
+            sub = {"n_images": int(len(idx)), "n_positive_labels": n_pos, "unreliable": n_pos < 50}
+            sub["macro_auroc"] = group_bootstrap(m, g[idx], Y[idx], probs[idx], n=max(n_boot // 4, 200), seed=seed)
+            subs[f"{col}={val}"] = sub
+    out["subgroups"] = subs
+    return out
+
+
+def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_dir: Path, recipe,
+                  score_fns: dict | None = None, thresholds: dict | None = None,
+                  score_stores: dict | None = None, n_boot: int = 2000,
+                  manifest_hash: str = "", repo: str | Path = ".", require_clean: bool = True,
+                  reuse: bool = True, log=print) -> dict:
+    """Build, train, evaluate and log one condition. score_fns/thresholds map detector name -> callable/float."""
+    from .runlog import Run
+    from .train import train_and_predict
+
+    cfg = DATASETS[cond.dataset]
+    image_col = cfg["image_col"]
+    parts, split_hash = get_split(df, cond.dataset, work)
+    train, val, T, P = parts["train"], parts["val"], parts["test_T"], parts["test_P"]
+    sf = (score_fns or {}).get(cond.detector)
+    thr = (thresholds or {}).get(cond.detector)
+    store = (score_stores or {}).get(cond.detector)
+    train_set, rec = build_condition(cond, train, T, P, image_col, score_fn=sf, threshold=thr,
+                                     score_cache=store.d if store is not None else None)
+    if store is not None:
+        store.save()
+    from .runlog import config_hash
+    reuse_key = hashlib.sha256((rec["training_set_hash"] + config_hash(recipe.as_dict()) + str(n_boot)
+                                + split_hash).encode()).hexdigest()
+    reuse_path = run_log_dir / "reuse_index.csv"
+    prior = None
+    if reuse and reuse_path.is_file():
+        idx = pd.read_csv(reuse_path)
+        hit = idx[idx["reuse_key"] == reuse_key]
+        prior = hit.iloc[0].to_dict() if len(hit) else None
+    config = {"condition": cond.__dict__, "recipe": recipe.as_dict(), "split_seed": SPLIT_SEED, "n_boot": n_boot,
+              "threshold": thr, "training_set_hash": rec["training_set_hash"], "reuse_key": reuse_key}
+    with Run(run_log_dir, cond.dataset, config, cond.seed, f"{recipe.arch} (torchvision ImageNet DEFAULT)",
+             manifest_hash, split_hash, repo=repo, require_clean=require_clean) as run:
+        if prior is not None:
+            run.row["notes"] = f"reused training set of {prior['run_id']} (identical training_set_hash)"
+            metrics = json.loads(Path(prior["metrics_path"]).read_text()) | {"condition_record": rec,
+                                                                            "reused_from": prior["run_id"]}
+        else:
+            out = train_and_predict(recipe, cond.seed, train_set, val, T, cache, cfg["labels"],
+                                    run.dir / "best.pt", log=log)
+            np.save(run.dir / "test_probs.npy", out["test_probs"])
+            metrics = {"condition_record": rec, "best_epoch": out["best_epoch"],
+                       "best_val_macro_auroc": out["best_val_macro_auroc"], "history": out["history"],
+                       "test": evaluate(T, out["test_probs"], cond.dataset, n_boot=n_boot),
+                       "test_probs_path": str(run.dir / "test_probs.npy"),
+                       "test_T_hash": frame_sha(T, [image_col, "group_id"])}
+            (run.dir / "best.pt").unlink(missing_ok=True)  # checkpoints are not kept; predictions are
+        run.write_metrics(metrics)
+    if prior is None:
+        new = pd.DataFrame([{"reuse_key": reuse_key, "training_set_hash": rec["training_set_hash"], "run_id": run.run_id,
+                             "metrics_path": str(run.metrics_path)}])
+        new.to_csv(reuse_path, mode="a", header=not reuse_path.is_file(), index=False)
+    return {"run_id": run.run_id, "metrics": metrics}
+
+
+def calibrate_detector(name: str, df: pd.DataFrame, dataset: str, work: Path, score_fn_calib,
+                       min_precision: float = 0.9) -> dict:
+    """Threshold from the calibration split only (prereg 5.3); saved once per detector and dataset."""
+    path = work / "thresholds" / f"{name}.json"
+    if path.is_file():
+        return json.loads(path.read_text())
+    parts, _ = get_split(df, dataset, work)
+    res = calibrate(parts["train"], parts["calib_T"], parts["calib_P"], DATASETS[dataset]["image_col"],
+                    score_fn_calib, seed=SPLIT_SEED, min_precision=min_precision)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(res | {"detector": name}, indent=2))
+    return res
