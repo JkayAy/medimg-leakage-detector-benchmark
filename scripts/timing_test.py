@@ -132,6 +132,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--selfclean-sample", type=int, default=2000)
     ap.add_argument("--selfclean-epochs", type=int, default=1)
+    ap.add_argument("--selfclean-keep-anomaly", action="store_true", help="keep SelfClean's autograd anomaly mode")
     ap.add_argument("--cache-dir", help="use <dataset>_<size>.npy and index from build_cache.py")
     ap.add_argument("--smoke", action="store_true", help="no pretrained weights; for local code tests only")
     ap.add_argument("--out", default="runs/timing")
@@ -205,6 +206,14 @@ def main() -> None:
         rec["selfclean_work_dir"] = str(work_dir)
         rec["selfclean_input"] = "cache" if cache is not None else "source files"
         rec["thread_env"] = {k: os.environ.get(k) for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS")}
+        # SelfClean 0.0.39 calls torch.autograd.set_detect_anomaly(True) unconditionally in its base trainer
+        # (core/src/trainers/base_trainer.py:95). Anomaly mode records a Python stack trace for every forward op;
+        # timing test 8 found it took about 95% of epoch time (linecache stat calls). It is a debugging aid and
+        # does not change the computation, so it is disabled here; this is logged as a deviation.
+        import torch
+        if not a.selfclean_keep_anomaly:
+            torch.autograd.set_detect_anomaly = lambda *args, **kw: None  # noqa: E731
+        rec["selfclean_anomaly_mode"] = bool(a.selfclean_keep_anomaly)
         t0 = time.perf_counter()
         sc = SelfClean()
         sc.run_on_dataset(dataset=copy.copy(DS()), epochs=a.selfclean_epochs, batch_size=a.batch_size,

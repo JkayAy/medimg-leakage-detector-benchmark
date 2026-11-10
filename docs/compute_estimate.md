@@ -200,3 +200,27 @@ The thread-oversubscription hypothesis is ruled out. Something in SelfClean 0.0.
 - a slow path in the pretrained `imagenet_dino` backbone.
 
 Next step: one short run with py-spy stack sampling of the main process and one worker during the epoch, to find where the time goes before choosing a fix. Until then the planning figure stays at about 0.3 s per image-epoch, which gives up to about 100 GPU hours for 10 epochs on all of NIH.
+
+## Timing test 8: cause of SelfClean's slowness found (10 Nov 2026, not reportable; RTX PRO 4500)
+
+Pod 3af8nbymf94efg ran from 04:03 to about 04:15 UTC, around USD 0.15. Code b45e3f4, boot script 92f2af9. The py-spy stack dumps failed (permission denied: the container has no ptrace), but cProfile of the main process was enough.
+
+**Cause.** SelfClean 0.0.39's base trainer calls `torch.autograd.set_detect_anomaly(True)` unconditionally (`core/src/trainers/base_trainer.py`, line 95; the source comment says it is there to print tracebacks for failing backward operations). Anomaly mode records a Python stack trace for every forward operation. Each trace calls `linecache.checkcache`, which `stat()`s every source file on the stack, and the SelfClean environment sits on the network volume.
+
+**cProfile of a 335 s run** (600 NIH images, 1 epoch; 233 s inside SelfClean):
+
+| Function | Calls | Time |
+| --- | --- | --- |
+| `posix.stat` | 156,602 | 223.9 s |
+| `torch.fx.traceback.format_stack` → `traceback.extract_stack` | 14,888 | 205.3 s cumulative |
+| Backward pass (`run_backward`) | 10 | 2.7 s |
+
+Most of the rest was about 100 s of Python imports from the network volume and 36 s of `import torch`.
+
+So the actual training computation took seconds; about 95% of epoch time went to anomaly-mode bookkeeping. This explains why GPU and CPU both looked idle in test 7: the process was waiting on filesystem metadata calls.
+
+**Fix (to verify in timing test 9):**
+1. Turn anomaly mode off by making `torch.autograd.set_detect_anomaly` a no-op before SelfClean builds its trainer. Anomaly mode is a debugging aid and does not change the forward or backward computation. It will be logged per run (`selfclean_anomaly_mode`) and recorded as a deviation from running SelfClean unmodified.
+2. Copy the SelfClean environment from the network volume to the pod's local disk at boot, which removes most of the about 100 s of import time per run.
+
+**Also noted, for the methods and failure-mode list:** SelfClean sets `torch.backends.cudnn.benchmark = True`, which makes its fits non-deterministic at the bit level. It must be stated, and seed-to-seed variation of SelfClean's rankings should be reported.
