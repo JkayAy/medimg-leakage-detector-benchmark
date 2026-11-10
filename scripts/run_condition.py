@@ -1,0 +1,121 @@
+"""Run and log one Paper 3 condition (prereg v0.5). Example:
+
+  python scripts/run_condition.py --dataset nih --cache-dir /workspace/p3/cache --out /workspace/p3/runs \
+      --leak-type 3 --rate 0.10 --detector hash_baseline --seed 0
+
+Detectors: none | hash_baseline | cleanvision | phash_embedding | selfclean | fastdup | linker | cleanlab.
+Embedding detectors read <emb-dir>/<name>/{items.csv,emb.npy} (selfclean, fastdup, linker, imagenet), made
+by prepare_items.py plus the matching *_embed.py script. phash_embedding = max(pHash, ImageNet cosine).
+cleanlab is the negative control: it removes the same number of images the hash baseline removes in the
+same condition (removal budget), ranked by label-issue score.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+EMBEDDING_DETECTORS = {"selfclean": "selfclean", "fastdup": "fastdup", "linker": "linker"}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", choices=["nih", "ham"], required=True)
+    ap.add_argument("--cache-dir", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--emb-dir", help="default <out>/<dataset>/emb")
+    ap.add_argument("--leak-type", type=int, choices=[0, 1, 2, 3], required=True)
+    ap.add_argument("--rate", type=float, required=True)
+    ap.add_argument("--detector", default="none")
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--smoke", action="store_true", help="tiny random-weight recipe for code tests; not reportable")
+    ap.add_argument("--allow-dirty", action="store_true", help="smoke tests only; logged runs need a clean tree")
+    a = ap.parse_args()
+
+    import numpy as np
+
+    from medimg_leakage.condition import Condition, build_condition
+    from medimg_leakage.detectors.hashing import HashBaseline
+    from medimg_leakage.detectors.precomputed import load_embeddings, score_fn_from_embeddings
+    from medimg_leakage.experiment import (DATASETS, SPLIT_SEED, ScoreStore, calibrate_detector, get_split,
+                                           live_score_fn, load_index, lookup_for, run_condition)
+    from medimg_leakage.inject import inject
+    from medimg_leakage.train import Recipe
+
+    cfg = DATASETS[a.dataset]
+    image_col = cfg["image_col"]
+    work = Path(a.out) / a.dataset
+    emb_dir = Path(a.emb_dir) if a.emb_dir else work / "emb"
+    df = load_index(a.cache_dir, a.dataset)
+    cache = np.load(Path(a.cache_dir) / f"{a.dataset}_224.npy", mmap_mode="r")
+    meta = json.loads((Path(a.cache_dir) / f"{a.dataset}_224_cache.json").read_text())
+    parts, _ = get_split(df, a.dataset, work)
+    cond = Condition(a.dataset, a.leak_type, a.rate, a.detector, a.seed)
+    recipe = Recipe(arch=cfg["arch"], multilabel=cfg["multilabel"], n_out=cfg["n_out"], workers=a.workers)
+    if a.smoke:
+        recipe = Recipe(arch="resnet18", multilabel=cfg["multilabel"], n_out=cfg["n_out"], pretrained=False,
+                        batch_size=16, max_epochs=1, patience=1, workers=0)
+    tr, T, P = parts["train"], parts["test_T"], parts["test_P"]
+    lt = a.leak_type or 1
+    leaky = inject(tr, T, P, lt, a.rate if a.leak_type else 0.0, a.seed, image_col)
+    cal = [inject(tr, parts["calib_T"], parts["calib_P"], t, 0.10, SPLIT_SEED, image_col) for t in (1, 2, 3)]
+
+    def fns_for(name):
+        """(score_fn against T, score_fn against calib_T) for a detector name."""
+        if name in ("hash_baseline", "cleanvision"):
+            det = HashBaseline() if name == "hash_baseline" else __import__(
+                "medimg_leakage.detectors.cleanvision_det", fromlist=["x"]).CleanVisionDetector()
+            return (live_score_fn(det, cache, lookup_for([leaky], image_col), T),
+                    live_score_fn(det, cache, lookup_for(cal, image_col), parts["calib_T"]))
+        src = "imagenet" if name == "phash_embedding" else EMBEDDING_DETECTORS[name]
+        E = load_embeddings(emb_dir / src / "items.csv", emb_dir / src / "emb.npy")
+        keys_T = [str(k) for k in T[image_col]]
+        keys_C = [str(k) for k in parts["calib_T"][image_col]]
+        fT, fC = score_fn_from_embeddings(E, keys_T), score_fn_from_embeddings(E, keys_C)
+        if name != "phash_embedding":
+            return fT, fC
+        hT, hC = fns_for("hash_baseline")
+        return (lambda k: np.maximum(fT(k), hT(k))), (lambda k: np.maximum(fC(k), hC(k)))
+
+    score_fns, thresholds, stores = {}, {}, {}
+    if a.detector == "cleanlab":
+        # removal budget = images the hash baseline removes in this condition
+        hT, hC = fns_for("hash_baseline")
+        h_thr = calibrate_detector("hash_baseline", df, a.dataset, work, hC)["threshold"]
+        hstore = ScoreStore(work / "scores" / "hash_baseline_T.json")
+        _, hrec = build_condition(Condition(a.dataset, a.leak_type, a.rate, "hash_baseline", a.seed), tr, T, P,
+                                  image_col, score_fn=hT, threshold=h_thr, score_cache=hstore.d)
+        hstore.save()
+        budget = hrec.get("detector", {}).get("flagged", 0)
+        from medimg_leakage.detectors.cleanlab_control import CleanlabControl
+        from medimg_leakage.detectors.embedding import torchvision_embedder
+        from medimg_leakage.train import load_image
+        Y = leaky[cfg["labels"]].to_numpy() if cfg["multilabel"] else leaky["label"].to_numpy()
+        arrs = [load_image(cache, int(r), p) for r, p in zip(leaky["cache_row"], leaky["perturb"].fillna(""))]
+        s = CleanlabControl(torchvision_embedder("resnet50"), seed=a.seed).score_labels(arrs, Y, cfg["multilabel"])
+        from medimg_leakage.condition import row_key
+        smap = {row_key(i, p): v for i, p, v in zip(leaky[image_col], leaky["perturb"].fillna(""), s)}
+        score_fns["cleanlab"] = lambda keys: [smap[k] for k in keys]
+        thresholds["cleanlab"] = float(np.sort(s)[::-1][budget - 1]) if budget > 0 else float("inf")
+    elif a.detector != "none":
+        fT, fC = fns_for(a.detector)
+        score_fns[a.detector] = fT
+        thresholds[a.detector] = calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"]
+        if a.detector in ("hash_baseline", "cleanvision", "phash_embedding"):
+            stores[a.detector] = ScoreStore(work / "scores" / f"{a.detector}_T.json")
+    res = run_condition(cond, df, cache, work, Path(a.out) / "logs", recipe, score_fns=score_fns,
+                        thresholds=thresholds, score_stores=stores, n_boot=a.n_boot,
+                        manifest_hash=meta["manifest_hash"], repo=Path(__file__).resolve().parents[1],
+                        require_clean=not a.allow_dirty)
+    t = res["metrics"].get("test", {}).get("macro_auroc", {})
+    print("P3RUN", res["run_id"], cond.key, json.dumps({"macro_auroc": t, "record": res["metrics"]["condition_record"]},
+                                                       default=str)[:600])
+
+
+if __name__ == "__main__":
+    main()
