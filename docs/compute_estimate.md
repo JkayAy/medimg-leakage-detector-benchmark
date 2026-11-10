@@ -224,3 +224,36 @@ So the actual training computation took seconds; about 95% of epoch time went to
 2. Copy the SelfClean environment from the network volume to the pod's local disk at boot, which removes most of the about 100 s of import time per run.
 
 **Also noted, for the methods and failure-mode list:** SelfClean sets `torch.backends.cudnn.benchmark = True`, which makes its fits non-deterministic at the bit level. It must be stated, and seed-to-seed variation of SelfClean's rankings should be reported.
+
+## Timing test 9: SelfClean fix verified (10 Nov 2026, not reportable; RTX PRO 4000 Blackwell, commit 171e4d5)
+
+Pod jp9xi3afnrnpsz ran from 04:21 to about 04:47 UTC, around USD 0.25. Anomaly mode was off. Each run used the 224 px cache, 24 workers, 1 thread per worker, a fresh work directory and a random sample of 2,000 images.
+
+| Dataset | Epochs | Training-loop time | Total seconds (incl. start-up, embedding, ranking) |
+| --- | --- | --- | --- |
+| NIH | 1 | 27.3 s | 44.2 |
+| NIH | 3 | 67.7 s | 80.7 |
+| HAM10000 | 1 | 28.1 s | 41.3 |
+
+**NIH breakdown:**
+- Per epoch: (80.7 − 44.2) / 2 = **18.3 s per 2,000 images**, about 110 images/s, against 3 images/s before the fix.
+- Fixed cost: about 26 s.
+
+| Before the fix (test 6) | After the fix (test 9) |
+| --- | --- |
+| 643 s per epoch | 18 s per epoch |
+
+That is about 35× faster.
+
+**Projection at SelfClean's default of 10 epochs, fitting once per dataset (planning only):**
+
+| Dataset | Images | Training time | Training cost |
+| --- | --- | --- | --- |
+| NIH | 112,120 | about 2.8 GPU hours | about USD 1.60 |
+| HAM10000 | 10,015 | about 15 GPU minutes | about USD 0.15 |
+
+SelfClean is no longer a material part of the compute budget.
+
+**New risk: SelfClean's own ranking step.** As far as the source shows, SelfClean builds a full pairwise distance matrix over the fitted set for its ranking. That is N² values, about 12.6 billion for all of NIH (tens of GB), so it is likely infeasible there. **Proposed:** use the fitted SelfClean backbone as an embedder in our own `EmbeddingDetector`, which scores each training image by its maximum similarity to T in chunks, and skip SelfClean's full-matrix ranking. This uses SelfClean's learned representation, which is the part being benchmarked, with the same scoring rule as the other embedding detectors. It must be stated as a deviation from SelfClean's end-to-end tool. To check before the freeze: SelfClean's memory use at N = 20,000 or more, and how its paper scores near-duplicates (UNVERIFIED).
+
+**Operational fix:** copying the 5.9 GB SelfClean environment off the network volume took 897 s. Grid pods will install it onto local disk with uv instead, which takes minutes.
