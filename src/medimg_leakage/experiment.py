@@ -123,7 +123,7 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
                   score_fns: dict | None = None, thresholds: dict | None = None,
                   score_stores: dict | None = None, n_boot: int = 2000,
                   manifest_hash: str = "", repo: str | Path = ".", require_clean: bool = True,
-                  reuse: bool = True, log=print) -> dict:
+                  reuse: bool = True, note: str = "", log=print) -> dict:
     """Build, train, evaluate and log one condition. score_fns/thresholds map detector name -> callable/float."""
     from .runlog import Run
     from .train import train_and_predict
@@ -149,11 +149,13 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
         hit = idx[idx["reuse_key"] == reuse_key]
         prior = hit.iloc[0].to_dict() if len(hit) else None
     config = {"condition": cond.__dict__, "recipe": recipe.as_dict(), "split_seed": SPLIT_SEED, "n_boot": n_boot,
-              "threshold": thr, "training_set_hash": rec["training_set_hash"], "reuse_key": reuse_key}
+              "threshold": thr, "training_set_hash": rec["training_set_hash"], "reuse_key": reuse_key,
+              "note": note}
     with Run(run_log_dir, cond.dataset, config, cond.seed, f"{recipe.arch} (torchvision ImageNet DEFAULT)",
              manifest_hash, split_hash, repo=repo, require_clean=require_clean) as run:
+        run.row["notes"] = note
         if prior is not None:
-            run.row["notes"] = f"reused training set of {prior['run_id']} (identical training_set_hash)"
+            run.row["notes"] = (note + "; " if note else "") + f"reused training set of {prior['run_id']} (identical training_set_hash)"
             metrics = json.loads(Path(prior["metrics_path"]).read_text()) | {"condition_record": rec,
                                                                             "reused_from": prior["run_id"]}
         else:

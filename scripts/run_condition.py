@@ -33,6 +33,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--stage", default="grid", help="e.g. dryrun: recorded in the run notes and config")
     ap.add_argument("--smoke", action="store_true", help="tiny random-weight recipe for code tests; not reportable")
     ap.add_argument("--allow-dirty", action="store_true", help="smoke tests only; logged runs need a clean tree")
     a = ap.parse_args()
@@ -108,10 +109,11 @@ def main() -> None:
         thresholds[a.detector] = calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"]
         if a.detector in ("hash_baseline", "cleanvision", "phash_embedding"):
             stores[a.detector] = ScoreStore(work / "scores" / f"{a.detector}_T.json")
+    recipe_note = f"stage={a.stage}" + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
     res = run_condition(cond, df, cache, work, Path(a.out) / "logs", recipe, score_fns=score_fns,
                         thresholds=thresholds, score_stores=stores, n_boot=a.n_boot,
                         manifest_hash=meta["manifest_hash"], repo=Path(__file__).resolve().parents[1],
-                        require_clean=not a.allow_dirty)
+                        require_clean=not a.allow_dirty, note=recipe_note)
     t = res["metrics"].get("test", {}).get("macro_auroc", {})
     print("P3RUN", res["run_id"], cond.key, json.dumps({"macro_auroc": t, "record": res["metrics"]["condition_record"]},
                                                        default=str)[:600])
