@@ -12,7 +12,7 @@ pip install -q uv pandas pillow ImageHash==4.3.2 cleanvision==0.3.7 cleanlab==2.
 uv venv -q -p 3.11 /opt/sc311 && VIRTUAL_ENV=/opt/sc311 uv pip install -q selfclean==0.0.39 torch torchvision pandas pillow >> $L/dry_pip.log 2>&1; say "selfclean env exit $?"
 uv venv -q -p 3.11 /opt/fd311 && VIRTUAL_ENV=/opt/fd311 uv pip install -q fastdup==2.54 numpy pandas pillow >> $L/dry_pip.log 2>&1; say "fastdup env exit $?"
 step() { local name=$1; shift; local S=$(date +%s); "$@" > $L/dry_${name}.log 2>&1; local rc=$?
-         say "$name exit=$rc secs=$(( $(date +%s) - S )) $(grep -E 'ITEMS|_EMBED|P3RUN' $L/dry_${name}.log | tail -1 | cut -c1-400)"; return $rc; }
+         say "$name exit=$rc secs=$(( $(date +%s) - S )) $(tr '\r' '\n' < $L/dry_${name}.log | grep -E '^(ITEMS|[A-Z]+_EMBED|P3RUN)' | tail -1 | cut -c1-700)"; return $rc; }
 for DS in ham nih; do
   W=$D/$DS; E=$W/emb; mkdir -p $E/selfclean $E/fastdup $E/imagenet $E/linker
   step ${DS}_items python scripts/prepare_items.py --dataset $DS --cache-dir $P/cache --work $W --out $E/items || continue
