@@ -276,7 +276,7 @@ Pod kldi06b3u2bphm (EU-RO-1, USD 0.72/h) ran from 17:02 to 21:15 UTC, about 4.2 
 | Siamese linker train + embed | 85 s (1,173 train lesions with ≥2 images) | 352 s (8,041 train patients with ≥2 images) |
 | One classifier run (train + evaluate) | 49–73 s | 665–997 s |
 
-SelfClean on NIH took 78 min against the 2.8 h estimate from test 9 (that test used 2,000 images; per-image throughput rises at scale). The NIH hash-baseline run took 997 s against 670–760 s for the others: the extra is live pHash scoring against T; scores are cached for later conditions.
+SelfClean on NIH took 78 min against the 2.8 h estimate from test 9 (that test used 2,000 images; why throughput was higher at full scale is not established). The NIH hash-baseline run took 997 s against 670–760 s for the others: the extra is live pHash scoring against T; scores are cached for later conditions.
 
 ### Results (one seed; not reportable)
 
