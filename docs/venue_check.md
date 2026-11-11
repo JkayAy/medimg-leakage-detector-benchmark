@@ -38,3 +38,14 @@ All three need a revision round as usual. A first decision in about 3 months is 
 - RSNA on open access (2026): https://www.rsna.org/news/2026/october/open-access-week
 - BMC Medical Imaging fees: https://link.springer.com/journal/12880/how-to-publish-with-us
 - Scientific Reports (DOAJ): https://doaj.org/toc/2045-2322
+
+## JIIM submission guidelines checked (11 Nov 2026, Firecrawl scrape of https://link.springer.com/journal/10278/submission-guidelines)
+
+- **Preprints: allowed and encouraged.** "SpringerNature journals encourage posting of preprints of primary research manuscripts on preprint servers such as arXiv"; posting "is not considered prior publication". The preprint's DOI and licence must be disclosed at submission, and the preprint must be linked to the published version later. The UNVERIFIED item above is now resolved.
+- **Abstract:** 150–250 words, with no undefined abbreviations or references. The guidelines do not ask for a structured abstract. **Keywords:** 4–6.
+- **Paper type:** "Hypothesis-driven research", in the order Abstract, Introduction, Materials and Methods, Results, Discussion, Conclusions, Acknowledgements. No more than three heading levels.
+- **Title page:** for an unaffiliated author, the journal records city and country only. ORCID if available.
+- **Statements and Declarations:** placed before the references (Funding, Competing interests, Ethics approval, Consent, Data and/or Code availability, Author contributions).
+- **References:** numbered in order of first citation.
+- **LLM use:** must be documented in Methods. AI-assisted copy editing need not be declared. LLMs cannot be authors.
+- **Files:** Word (.docx) or LaTeX. Language must be checked for linguistic accuracy. No spelling variant found in the text checked.
