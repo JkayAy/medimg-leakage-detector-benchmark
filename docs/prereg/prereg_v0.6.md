@@ -40,7 +40,7 @@ No causal claim is made beyond the controlled injection design. Language elsewhe
 
 ## 4. Data
 
-Public datasets only. Source, version, licence and commercial-use status go in `registers/dataset_register.csv` before any download. All licence fields are currently UNVERIFIED.
+Public datasets only. Source, version, licence and commercial-use status go in `registers/dataset_register.csv` before any download. Licences of NIH ChestX-ray14, HAM10000, CheXpert v1.0 and PAD-UFES-20 were verified at source on 8 Nov 2026; ISIC 2019 is not used.
 
 - Chest: NIH ChestX-ray14, using patient ID as ground truth for same-patient leakage.
 - Skin: HAM10000, using lesion_id as ground truth for same-lesion leakage.
@@ -113,8 +113,8 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 
 ## 10. Open items before freeze (checklist)
 - [x] Author decisions 1-5 (8 Nov 2026)
-- [ ] Verify dataset licences and versions at source and fill the register
-- [ ] Verify detector versions and code/weight licences
+- [x] Verify dataset licences and versions at source and fill the register (8 Nov 2026; ISIC 2019 not used)
+- [x] Verify detector versions and code/weight licences (11 Nov 2026; all ImageNet-initialised weights and SelfClean, fastdup are non-commercial: all Paper 3 models are research-only)
 - [x] Re-check the novelty claims against full texts (8 Nov 2026; see `docs/related_work.md`; Bär et al. withdrawn)
 - [x] Author confirmed v0.3 reframing and Holm over six tests (8 Nov 2026)
 - [x] Verified NHS problem statement with source (8 Nov 2026)
