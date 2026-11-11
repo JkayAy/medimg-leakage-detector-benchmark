@@ -366,3 +366,20 @@ The linker retrained on a different GPU and gave a different embedding, so its t
 ## Grid v0.7 (11 Nov 2026, replaces the v0.6 task count)
 
 730 tasks per dataset (1,460 in total) instead of 805 (1,610). Reuse is expected wherever a cleaned set equals another run's: rate-0 cells, size controls when a detector flags nothing, and calibrated cells where a detector leaves the leaky set unchanged. New training is mainly the operating-curve arm (240 tasks per dataset, HAM10000 runs about 35–55 s each on an RTX 4090, NIH several minutes each). Estimate: about 115–175 GPU h in total, USD 100–155 at USD 0.89/h, close to the v0.6 figure. Measured times replace this once tier 0 has run. Analysis (`analysis/analyze.py`) runs on a CPU pod: about 15–30 min per dataset with 16 processes (estimate).
+
+## Grid v0.8 smoke test (11 Nov 2026, NOT REPORTABLE; commit 0600122)
+
+Pod hgq3svub54cqp9, NVIDIA L4 secure, EU-RO-1, USD 0.59/h (RTX 4090, RTX PRO 4500, A40, RTX A6000 and RTX A5000 had no capacity). 16:13–17:23 UTC, about 70 min, about USD 0.70; self-stopped, then terminated. Logs read back with a CPU pod (cpu3c, about 1 min). Stage `gridtest`, `P3_SMOKE=1`: tiny random-weight classifier, one seed-0 task per type × cleaning mode × scorer (27 tasks), HAM10000 only, output under /workspace/p3/gridtest7 (unused) and /workspace/p3/gridtest8. Only run status and detector-side records were read; no AUROC on T was looked at.
+
+- **Set-up (L4, 6 vCPU):** SelfClean fit 1,114 s; fastdup 620 s; ImageNet features 48 s; linker 133 s with validation-pair epoch selection; calibration of six detectors 3 min. The thresholds equal the earlier values exactly (hash 0.9375, pHash+embedding 1.0, SelfClean 0.99737, fastdup 0.96328, CleanVision 0.9), so the v0.7 change to calibration negatives did not alter them. Linker 0.94255 (0.9447 and 0.9548 in earlier runs on other GPUs: GPU non-determinism, as stated in the limitations).
+- **All 27 tasks succeeded, none failed.** Run time 47–80 s per task. Exceptions: Cleanlab@budget 320 s; CleanVision@budget 251 s (it scores every training row live once; the scores are cached for later seeds).
+- **Checks passed:**
+  - Type 3 at 25% injects 400 rows (realised rate 0.2491).
+  - Every leaky set has the reference size (6,004 rows).
+  - The donor control replaces 400 rows.
+  - random_removal@hash removes the 68 rows the hash baseline flagged; random_removal@selfclean removes 2.
+  - Budget 0.5 × k removes exactly 200 rows, with ties at the cut logged (CleanVision: 6,003 rows tied at score 0, so its budget removal is essentially random beyond its few flags; hash: 348 tied).
+  - Reuse works (pHash+embedding and CleanVision@default reused P3-20261111-022).
+  - External evaluation is present in every run.
+  - The eligible labels are akiec, bcc, bkl, mel and nv, as stated in the pre-registration.
+- **Detector-side recall** on Type 3, 25%, budget 0.5 × k ranged from 0.03 (random) to 0.175 (linker). That is a spread of 0.145, above the H3 identifiability bar of 0.10, at one seed and one stratum.
