@@ -125,4 +125,4 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [x] Cross-split duplicate check on both splits; 4 NIH training images excluded (11 Nov 2026; provenance log)
 - [x] Power check: pilot-free simulation (11 Nov 2026; `docs/power_check.md`)
 - [x] Author decision: 10 seeds for the 13 primary H1/H2 conditions per dataset (11 Nov 2026)
-- [ ] Venue check for the one open-access payment: first pass done 11 Nov 2026 (`docs/venue_check.md`); author to choose; JMI indexing, review times and preprint policy to confirm on SPIE pages
+- [x] Venue: SPIE Journal of Medical Imaging, gold open access (CC BY 4.0, USD 1,675), author decision 11 Nov 2026 (`docs/venue_check.md`). Preprint on arXiv/medRxiv allowed; AI-tool use to be disclosed in Materials and Methods

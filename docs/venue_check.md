@@ -15,6 +15,10 @@ Facts below come from the journal's or publisher's own pages, read on 11 Nov 202
 | Radiology: Artificial Intelligence (RSNA) | Not checked at source | Subscription journal per RSNA (2026); OA fee not found | Not found | Highest prestige for imaging AI. Not fully checked |
 | Excluded on cost for the OA route | | BMC Medical Imaging APC GBP 2,490; Scientific Reports up to GBP 2,090 (DOAJ) | | Both over the GBP 1,500 limit |
 
+## Decision (11 Nov 2026)
+
+Author chose **SPIE Journal of Medical Imaging, gold open access** for Paper 3. Fallback if JMI rejects: Journal of Imaging Informatics in Medicine on the subscription route.
+
 ## Trade-off
 
 - **JMI gold OA** is the only checked option that uses the planned payment within budget. Indexing (Scopus, PubMed, Web of Science ESCI) and scope fit are now confirmed on its About page. Preprints on arXiv/medRxiv are allowed (confirmed). JMI publishes no review-time statistics, so rule 3 (about 12 weeks, from the journal's own figures) cannot be confirmed; the only figure is a third-party median of 143 days from submission to acceptance, including revision. Rule 3 is a ranking criterion, not an exclusion.
