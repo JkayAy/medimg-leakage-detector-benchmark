@@ -9,7 +9,7 @@ data leakage; deduplication; near-duplicate detection; chest radiography; dermos
 The author declares no conflicts of interest. This work received no specific funding; the author paid for all compute personally.
 
 ## Code, Data, and Materials Availability
-- **Code:** all code needed to reproduce the experiments, including split generation, leakage injection, detector scoring, training, evaluation, run logs, figure generation and the frozen pre-registration, will be released at [public GitHub URL and archived DOI, e.g. Zenodo] under [licence: see LICENSE in the repository]. The repository is private until submission.
+- **Code:** all code needed to reproduce the experiments, including split generation, leakage injection, detector scoring, training, evaluation, run logs, figure generation and the frozen pre-registration, will be released at [public GitHub URL and archived DOI, e.g. Zenodo] under the Apache License 2.0. The repository is private until submission.
 - **Data:** all datasets are public and are not redistributed.
   - NIH ChestX-ray14 is available from the NIH Clinical Center (https://nihcc.app.box.com/v/ChestXray-NIHCC).
   - HAM10000 is available from Harvard Dataverse (https://doi.org/10.7910/DVN/DBW86T, CC BY-NC 4.0).
@@ -34,7 +34,7 @@ All design decisions were made by the author and recorded in a pre-registration 
 Ayodele Kolawole: Conceptualization, Data curation, Formal analysis, Funding acquisition (self-funded), Investigation, Methodology, Project administration, Resources, Software, Validation, Visualization, Writing – original draft, Writing – review & editing.
 
 ## Biography (75 words maximum; author to edit)
-Ayodele Kolawole is an independent artificial intelligence engineer and researcher in the United Kingdom. He received his MSc degree in artificial intelligence with distinction from Teesside University and his BSc degree in computer science from the University of Ilorin. His research interests include evaluation methodology for medical imaging AI, data leakage and curation, and explainable AI for chest radiography. [68 words]
+Ayodele Kolawole is an independent artificial intelligence engineer and researcher in the United Kingdom. He received his MSc degree in artificial intelligence with distinction from Teesside University and his BSc degree in computer science from the University of Ilorin. His research interests include evaluation methodology for medical imaging AI, data leakage and curation, and explainable AI for chest radiography. [60 words]
 
 ## Acknowledgments
 [Any people to thank.] [Language-editing AI use, if any, disclosed here as well.]
