@@ -126,5 +126,5 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [x] Power check: pilot-free simulation (11 Nov 2026; `docs/power_check.md`)
 - [x] Author decision: 10 seeds for the 13 primary H1/H2 conditions per dataset (11 Nov 2026)
 - [x] Author approval of the external label mappings (section 4), 11 Nov 2026
-- [ ] CheXpert v1.0 radiologist-labelled validation and test images obtained under the author's own Stanford AIMI registration; PAD-UFES-20 downloaded (CC BY 4.0); external caches built and hashed
+- [x] External caches built and hashed (11 Nov 2026): CheXpert radiologist-labelled frontal validation + test images from the author's CheXlocalize download (720 images, 700 patients); PAD-UFES-20 v1, CC BY 4.0 (2,298 images, 1,373 patients). See provenance log
 - [x] Venue: SPIE Journal of Medical Imaging, gold open access (CC BY 4.0, USD 1,675), author decision 11 Nov 2026 (`docs/venue_check.md`). Preprint on arXiv/medRxiv allowed; AI-tool use to be disclosed in Materials and Methods
