@@ -79,7 +79,7 @@ Each detector scores train-to-test pairs. Train images flagged above the detecto
 **Detector fitting.** Each detector is fitted once per dataset on the fixed image pool. Injected images are then scored by inference, so redrawing an injection needs no refitting. This departs from SelfClean's default per-dataset use and is stated as such. Versions, code licences and weight licences are recorded and verified before use.
 
 ### 5.5 Classifiers
-One pre-specified architecture per modality, same recipe for every condition: **[DECIDED 8 Nov]** DenseNet-121 (chest) and ResNet-50 (skin), ImageNet-pretrained (weight source and licence recorded), fine-tuned. **[DECIDED 8 Nov, v0.5: quality over cost]** 5 seeds per condition. The v0.4 3-seed escalation rule is withdrawn. Hyperparameters tuned on validation only, with the same budget for every condition. Early stopping and checkpoint choice on validation only. No tuning on T. Compute is booked after Paper 2's pod has stopped.
+One pre-specified architecture per modality, same recipe for every condition: **[DECIDED 8 Nov]** DenseNet-121 (chest) and ResNet-50 (skin), ImageNet-pretrained (weight source and licence recorded), fine-tuned. **[DECIDED 8 Nov, v0.5: quality over cost]** 5 seeds per condition (seeds 0–4). **[DECIDED 11 Nov, v0.6]** 10 seeds (0–9) for the 13 primary conditions behind H1 and H2 on each dataset: the reference, and Type 3 at 1, 5, 10 and 25% with no cleaning, the hash baseline and SelfClean. The reason is the pilot-free power check (`docs/power_check.md`). The seed count is fixed in advance and does not depend on any result. The v0.4 3-seed escalation rule is withdrawn. Hyperparameters tuned on validation only, with the same budget for every condition. Early stopping and checkpoint choice on validation only. No tuning on T. Compute is booked after Paper 2's pod has stopped.
 
 ### 5.6 Pre-freeze dry run (disclosure)
 On 10 Nov 2026, before freeze, one dry run (runs P3-20261110-001 to -013, marked NOT REPORTABLE) checked the pipeline end to end on the real reference split: one seed, Type 3 at 10%, all detectors on HAM10000 and three on NIH. It evaluated classifiers on T. Its numbers are not used for any analysis, and nothing in sections 3, 5.2, 5.4, 5.5 or 6 (hypotheses, rates, detector set, classifiers, metrics, delta) was changed in response to them. Changes that followed it are limited to engineering and reporting:
@@ -93,7 +93,7 @@ Dry-run runs are kept in the run log, excluded from all results, and listed in t
 
 **Secondary.** Detector-level precision, recall and AP against ground-truth leakage pairs, recall at fixed precision, images removed, and achieved precision and clean images removed in every condition (section 5.3). Calibration on T: reliability diagram (15 bins), ECE, Brier, slope and intercept. Subgroups: age band and sex (both datasets), plus site/scanner where available. Subgroups with fewer than 50 positives are flagged and not interpreted.
 
-**Uncertainty.** Patient-level bootstrap, 2,000 resamples, 95% percentile intervals on every metric. Paired bootstrap for detector comparisons. Seed variation reported separately.
+**Uncertainty.** Patient-level bootstrap, 2,000 resamples, 95% percentile intervals on every metric. Paired bootstrap for detector comparisons. Seed variation reported separately. **[DECIDED 11 Nov, v0.6]** For H1, H2 and the null-result branch, the cell estimate is the mean over seeds of the seed-paired differences (same seed in both conditions). Its 95% interval combines the seed standard error (t quantile, k − 1 degrees of freedom) and the paired patient-bootstrap standard error on T in quadrature, as in `docs/power_check.md`.
 
 **Success thresholds (fixed before experiments). [DECIDED 8 Nov]** Practical margin delta = 0.01 AUROC.
 - The study supports "inflation survives cleaning" for a detector/cell if the lower bound of residual inflation exceeds delta.
@@ -124,5 +124,5 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [x] Record each tool's documented default threshold with source in the detector register (11 Nov 2026: CleanVision 0.9 on our score, fastdup 0.96; SelfClean has none applicable; fastdup similarity = cosine is UNVERIFIED)
 - [x] Cross-split duplicate check on both splits; 4 NIH training images excluded (11 Nov 2026; provenance log)
 - [x] Power check: pilot-free simulation (11 Nov 2026; `docs/power_check.md`)
-- [ ] Author decision: 10 seeds for the 13 primary H1/H2 conditions per dataset (about USD 10–15 extra), or keep 5
+- [x] Author decision: 10 seeds for the 13 primary H1/H2 conditions per dataset (11 Nov 2026)
 - [ ] Venue check for the one open-access payment (scope, indexing, fees, review time, preprint policy)

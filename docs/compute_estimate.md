@@ -312,3 +312,7 @@ Run IDs P3-20261110-001 to -013 (HAM -001 to -009, NIH -010 to -013).
 - HAM10000: about 1–1.2 min per run → about 10–12 GPU h.
 - **Total about 125–185 GPU h, about USD 90–135 at USD 0.72/h** (RTX PRO 4500), against 275–490 GPU h in the earlier estimate. Run reuse can only lower this.
 - On 3 pods: about 2–3 days wall clock, if capacity is available.
+
+### Seed decision (11 Nov 2026)
+
+10 seeds for the 13 primary H1/H2 conditions per dataset adds 65 runs per dataset, giving 655 runs per dataset. Estimated extra: about 13–20 GPU h, or USD 10–15. The revised total is about 140–205 GPU h, or about USD 100–150 at USD 0.72/h.

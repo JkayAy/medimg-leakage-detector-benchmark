@@ -10,6 +10,7 @@ Pre-freeze version history (not deviations): v0.1 drafted 8 Nov 2026; v0.2 on 8 
 Pre-freeze v0.4 (8 Nov 2026, author-approved): 3 seeds with pre-registered escalation rule; 25% NIH patient subset; detectors reduced to baseline, SelfClean, CleanVision, fastdup (Type 3 only), linker; embedding detector dropped; Cleanlab control at Type 3, 10% only. Reason: GPU cost.
 Pre-freeze v0.5 (8 Nov 2026, author instruction: "quality, acceptability, publishability and novelty, not cost"): v0.4 cost cuts withdrawn. Full NIH and HAM10000, 5 seeds, full detector set including the embedding detector, full 118-condition grid, Cleanlab control at all cells. No results existed at either version.
 Pre-freeze v0.6 (10 Nov 2026, author-approved): one threshold per detector kept; achieved precision and clean removals reported per condition; default-threshold sensitivity analysis added; dry run disclosed (section 5.6). Prompted by dry run 10, which showed calibrated precision does not carry over to single-type conditions. No hypothesis, rate, detector, classifier, metric or delta changed.
+Pre-freeze v0.6 (11 Nov 2026, author-approved): 10 seeds for the 13 primary H1/H2 conditions per dataset, and the H1/H2 interval defined as seed SE and paired-bootstrap SE combined in quadrature. Prompted by the pilot-free power check; no test-set numbers were used. Cross-split exclusion rule fixed (section 7).
 
 ## 2026-11-10: SelfClean anomaly mode disabled (pre-freeze, implementation)
 
