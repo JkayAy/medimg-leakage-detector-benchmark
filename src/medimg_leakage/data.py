@@ -113,8 +113,7 @@ def build_cache(paths: list[str], size: int, out_path: str | Path, mode: str = "
 
 # ---------------------------------------------------------------------------------------------------------
 # External evaluation sets (prereg v0.6 section 4). Never trained on; inference only.
-# Label mappings below are PROPOSED (11 Nov 2026) and must be approved by the author and frozen with the
-# pre-registration before any grid run. Column names of the source CSVs are checked at load time.
+# Label mappings below were approved by the author on 11 Nov 2026 (prereg v0.6 section 4). Column names of the source CSVs are checked at load time.
 # ---------------------------------------------------------------------------------------------------------
 # CheXpert observation -> NIH label. The seven findings named in both label sets.
 CHEXPERT_TO_NIH = {"Atelectasis": "Atelectasis", "Cardiomegaly": "Cardiomegaly", "Consolidation": "Consolidation",
