@@ -1,4 +1,4 @@
-# Closest prior work (novelty check, 8 Nov 2026)
+# Closest prior work (novelty check, 8 Nov 2026; four entries added 11 Nov 2026 after hostile review 1)
 
 Status key: VERIFIED = title/authors/venue checked at source by us; FULL TEXT = read in full by the novelty-check pass; ABSTRACT = abstract only (UNVERIFIED beyond the abstract).
 
@@ -15,6 +15,10 @@ Status key: VERIFIED = title/authors/venue checked at source by us; FULL TEXT = 
 | Gaspar Alves et al., "Few-Shot Fingerprinting Subject Re-Identification in 3D-MRI and 2D-X-Ray" | arXiv 2512.16685 | FULL TEXT | Retrieval only. Check citation surname ("Gaspar" in running head). |
 | Tampu et al., Sci Data 2022 | doi:10.1038/s41597-022-01618-6 | ABSTRACT | OCT leakage inflation. |
 | Barz & Denzler, J Imaging 2020 (ciFAIR) | - | ABSTRACT | CIFAR test duplicates. |
+| Truong, Khun Jush, Lenga, "Benchmarking Pretrained Vision Embeddings for Near- and Duplicate Detection in Medical Images", ISBI 2024 | arXiv 2312.07273 | VERIFIED (abstract at source, 11 Nov 2026) | Closest detector-side competitor (added after hostile review 1). Pretrained 2D self-supervised embeddings + vector index for near-/duplicate 3D images, benchmark built on the Medical Segmentation Decathlon; mean sensitivity 0.9645, specificity 0.8559. Detection only: no classifier retraining, no residual inflation, and synthetic near-duplicates rather than same-patient images. |
+| Yagis et al., "Effect of data leakage in brain MRI classification using 2D convolutional neural networks", Sci Rep 2021;11:22544 | doi:10.1038/s41598-021-01681-w; PMID 34799630; PMC8604922 | VERIFIED (PubMed record, 11 Nov 2026) | Slice-level vs subject-level CV inflated slice accuracy by 29–55% across four MRI datasets. Inflation from split design; no detector or cleaning. |
+| Bussola et al., "AI slipping on tiles: data leakage in digital pathology", arXiv 1909.06539 (v3, 2020) | arXiv 1909.06539 | VERIFIED (abstract at source, 11 Nov 2026); peer-reviewed version UNVERIFIED | Same-subject tiles in train and validation inflated scores by up to 41%; proposes leakage-free pipelines by subject-aware partitioning. No detector comparison. Cite the arXiv version unless a journal version is verified. |
+| Cassidy, Kendrick, Brodzicki, Jaworek-Korjakowska, Yap, "Analysis of the ISIC image datasets: Usage, benchmarks and recommendations", Med Image Anal 2022;75:102305 | doi:10.1016/j.media.2021.102305; PMID 34852988 | VERIFIED (PubMed abstract and publisher page, 11 Nov 2026) | Found many duplicates within and between ISIC datasets, including across train and test; removed 14,310 duplicates from training. Directly relevant to HAM10000 (part of ISIC 2018): motivates our cross-split check (prereg section 7). Duplicate removal method is a fixed pipeline; no residual-inflation measurement. |
 
 Withdrawn: "Bär et al." (cited in an earlier session) could not be traced to any source. Do not cite.
 Withdrawn: "pHash recovers 3.3% of HAM10000 same-lesion groups" — no source found. Do not use.

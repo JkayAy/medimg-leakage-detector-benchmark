@@ -4,12 +4,12 @@
       --out analysis/out/nih [--stage grid] [--n-boot 2000] [--jobs 8]
 
 Every estimate is built from saved per-run probabilities on the fixed test set T (and the external set), so
-no model is retrained here. Uncertainty is a two-level (hierarchical) bootstrap, B = 2,000: in each
-resample the seeds are resampled with replacement (the same seed draw for every condition, so seed pairing
-is kept) and the T patient/lesion groups are resampled with replacement (the same group draw for every run,
-so every comparison is paired at the group level too). A cell estimate is the mean over seeds of the
-seed-paired difference AUROC(cell, seed s) - AUROC(reference, seed s) on T. Intervals are 95% percentile
-intervals; one-sided bootstrap p-values are P*(estimate on the wrong side of the null value).
+no model is retrained here. A cell estimate is the mean over seeds of the seed-paired difference
+AUROC(cell, seed s) - AUROC(reference, seed s) on T. Its standard error combines the seed part
+(SD of the per-seed differences / sqrt(k)) and the test-set part (SD of a patient/lesion-group bootstrap of
+the seed mean, B = 2,000, the same group draw for every run so all comparisons are paired) in quadrature;
+95% intervals and one-sided p-values use t with k - 1 degrees of freedom (prereg section 6). A hierarchical
+percentile bootstrap (seeds and groups resampled) is reported alongside as a sensitivity analysis.
 
 Decision rules (fixed before the grid; delta = 0.01 AUROC):
   H1  hash baseline, Type 3: residual > 0 at each of 1, 5, 10, 25%. Intersection-union test: p_H1 is the
@@ -184,8 +184,33 @@ def group_weights(groups: np.ndarray, n_boot: int, seed: int) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------------------- estimands
+class Est:
+    """A seed-paired estimate: per-seed point values ps (k,), the test-set bootstrap of the seed mean with
+    seeds fixed tb (B,), and the hierarchical (seeds and groups) bootstrap hb (B,)."""
+
+    def __init__(self, seeds: list[int], ps: np.ndarray, tb: np.ndarray, hb: np.ndarray):
+        self.seeds, self.ps, self.tb, self.hb = list(seeds), np.asarray(ps, float), np.asarray(tb, float), \
+            np.asarray(hb, float)
+
+    @staticmethod
+    def linear(ests: list["Est"], w: np.ndarray) -> "Est":
+        """sum_i w_i * est_i over common seeds (used for OLS slopes and paired differences)."""
+        seeds = sorted(set.intersection(*[set(e.seeds) for e in ests]))
+        if len(seeds) != len(ests[0].seeds) or any(len(e.seeds) != len(seeds) for e in ests):
+            raise ValueError("linear combination needs the same seeds in every estimate")
+        w = np.asarray(w, float)
+        return Est(seeds, sum(wi * e.ps for wi, e in zip(w, ests)), sum(wi * e.tb for wi, e in zip(w, ests)),
+                   sum(wi * e.hb for wi, e in zip(w, ests)))
+
+
 class Estimator:
-    """Holds per-run bootstrap vectors A[run][mask] (row 0 = point) and the shared seed draws."""
+    """Per-run bootstrap vectors A[run][mask] (index 0 = point estimate) and the shared seed draws.
+
+    Primary interval (prereg v0.6/v0.7 section 6): estimate = mean over k seeds of the seed-paired
+    differences; SE = sqrt(SE_seed^2 + SE_T^2) with SE_seed = SD(per-seed differences) / sqrt(k) and SE_T the
+    SD of the patient/lesion-group bootstrap of the seed mean (seeds fixed); t quantile with k - 1 degrees
+    of freedom. The hierarchical percentile bootstrap (seeds and groups resampled) is reported alongside as a
+    sensitivity analysis; it is anti-conservative for small k, which is why it is not primary."""
 
     def __init__(self, runs: pd.DataFrame, A: dict, n_boot: int, seed: int):
         self.runs, self.A, self.B = runs, A, n_boot
@@ -196,8 +221,8 @@ class Estimator:
         return self.runs[self.runs["cell"] == cell].sort_values("seed")
 
     def diff(self, cell: str, base: str, mask: str = "full", mask_b: str | None = None,
-             seeds: list[int] | None = None) -> np.ndarray | None:
-        """Seed-paired mean difference cell - base; vector of length B + 1 (index 0 = point)."""
+             seeds: list[int] | None = None) -> Est | None:
+        """Seed-paired difference cell - base."""
         a, b = self.runs_of(cell), self.runs_of(base)
         common = sorted(set(a["seed"]) & set(b["seed"]))
         if seeds is not None:
@@ -211,35 +236,60 @@ class Estimator:
         except TypeError:
             return None
         k = len(common)
-        pick = self.seed_draw[k]
-        boot = D[pick, np.arange(1, self.B + 1)[:, None]].mean(1)
-        return np.r_[D[:, 0].mean(), boot]
+        hb = D[self.seed_draw[k], np.arange(1, self.B + 1)[:, None]].mean(1)
+        return Est(common, D[:, 0], D[:, 1:].mean(0), hb)
 
     @staticmethod
-    def summary(v: np.ndarray, null: float = 0.0, side: str = "greater") -> dict:
-        b = v[1:][~np.isnan(v[1:])]
-        if len(b) < 0.9 * (len(v) - 1):  # too many undefined resamples: no interval
-            return {"estimate": float(v[0]), "lo": float("nan"), "hi": float("nan"), "lo90": float("nan"),
-                    "hi90": float("nan"), "p_one_sided": float("nan"), "resamples": int(len(b)),
-                    "delta_class": "not estimable"}
-        lo, hi = np.quantile(b, [0.025, 0.975])
-        lo90, hi90 = np.quantile(b, [0.05, 0.95])
-        p = float((b <= null).mean()) if side == "greater" else float((b >= null).mean())
-        return {"estimate": float(v[0]), "lo": float(lo), "hi": float(hi), "lo90": float(lo90), "hi90": float(hi90),
-                "p_one_sided": max(p, 1.0 / (len(b) + 1)), "resamples": int(len(b)),
+    def _se(e: Est) -> tuple[float, float, float, int]:
+        k = len(e.ps)
+        se_seed = float(np.std(e.ps, ddof=1) / np.sqrt(k)) if k > 1 else float("nan")
+        se_t = float(np.nanstd(e.tb, ddof=1))
+        return float(np.hypot(se_seed, se_t)), se_seed, se_t, k - 1
+
+    @staticmethod
+    def _ok(e: Est) -> bool:
+        return np.isfinite(e.tb).mean() >= 0.9 and np.isfinite(e.ps).all() and len(e.ps) > 1
+
+    @classmethod
+    def summary(cls, e: Est, null: float = 0.0, side: str = "greater") -> dict:
+        from scipy import stats
+
+        est = float(np.mean(e.ps))
+        if not cls._ok(e):
+            return {"estimate": est, "lo": float("nan"), "hi": float("nan"), "p_one_sided": float("nan"),
+                    "n_seeds": len(e.ps), "delta_class": "not estimable"}
+        se, se_seed, se_t, df = cls._se(e)
+        q95, q90 = stats.t.ppf(0.975, df), stats.t.ppf(0.95, df)
+        if se == 0:  # identical training sets (reused run): the difference is exactly the estimate
+            p = float((est <= null) if side == "greater" else (est >= null))
+        else:
+            tstat = (est - null) / se
+            p = float(stats.t.sf(tstat, df) if side == "greater" else stats.t.cdf(tstat, df))
+        hb = e.hb[np.isfinite(e.hb)]
+        lo, hi = est - q95 * se, est + q95 * se
+        return {"estimate": est, "lo": lo, "hi": hi, "lo90": est - q90 * se, "hi90": est + q90 * se,
+                "se": se, "se_seed": se_seed, "se_T": se_t, "df": df, "p_one_sided": p, "n_seeds": len(e.ps),
+                "hier_lo": float(np.quantile(hb, 0.025)), "hier_hi": float(np.quantile(hb, 0.975)),
                 "delta_class": ("inflation survives" if lo > DELTA else "cleaning works" if hi < DELTA
                                 else "inconclusive")}
 
-    @staticmethod
-    def tost(v: np.ndarray) -> dict:
-        b = v[1:][~np.isnan(v[1:])]
-        if len(b) < 0.9 * (len(v) - 1):
-            return {"estimate": float(v[0]), "lo90": float("nan"), "hi90": float("nan"), "p_tost": float("nan"),
-                    "equivalent": False, "resamples": int(len(b))}
-        p = max(float((b <= -DELTA).mean()), float((b >= DELTA).mean()), 1.0 / (len(b) + 1))
-        lo90, hi90 = np.quantile(b, [0.05, 0.95])
-        return {"estimate": float(v[0]), "lo90": float(lo90), "hi90": float(hi90), "p_tost": p,
-                "equivalent": bool(-DELTA < lo90 and hi90 < DELTA)}
+    @classmethod
+    def tost(cls, e: Est) -> dict:
+        """Equivalence within +-delta: both one-sided t tests at 0.05, i.e. the 90% interval inside +-delta."""
+        from scipy import stats
+
+        est = float(np.mean(e.ps))
+        if not cls._ok(e):
+            return {"estimate": est, "lo90": float("nan"), "hi90": float("nan"), "p_tost": float("nan"),
+                    "equivalent": False}
+        se, _, _, df = cls._se(e)
+        q90 = stats.t.ppf(0.95, df)
+        if se == 0:
+            p = 0.0 if abs(est) < DELTA else 1.0
+        else:
+            p = max(float(stats.t.sf((est + DELTA) / se, df)), float(stats.t.cdf((est - DELTA) / se, df)))
+        return {"estimate": est, "lo90": est - q90 * se, "hi90": est + q90 * se, "se": se, "p_tost": p,
+                "equivalent": bool(p < ALPHA)}
 
 
 def spearman(x: np.ndarray, y: np.ndarray) -> float:
@@ -383,27 +433,27 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
     # H3: operating curve, residual = a + b * retained fraction
     oc = sorted(c for c in res["cells"] if "@budget" in c and c.startswith("t3|"))
     if oc:
-        boots, xs = [], []
-        for c in oc:
-            boots.append(E.diff(c, ref))
-            info = res["cells"][c]
-            xs.append(info["realised_rate"] * (1 - info["recall"]))
-        Dm, x = np.stack(boots), np.array(xs)
+        ests = [E.diff(c, ref) for c in oc]
+        x = np.array([res["cells"][c]["realised_rate"] * (1 - res["cells"][c]["recall"]) for c in oc])
         X = np.c_[np.ones_like(x), x]
-        beta = np.linalg.lstsq(X, Dm, rcond=None)[0]  # (2, B + 1)
-        b = beta[1]
-        res["H3"] = {"cells": oc, "x_retained_fraction": x.tolist(), "slope": E.summary(b), "intercept":
-                     E.summary(beta[0]), "excluded_by_null_branch": t3_excluded}
+        L = np.linalg.pinv(X)  # rows: intercept, slope as linear functionals of the cell estimates
+        slope, icpt = Est.linear(ests, L[1]), Est.linear(ests, L[0])
+        res["H3"] = {"cells": oc, "x_retained_fraction": x.tolist(), "slope": E.summary(slope),
+                     "intercept": E.summary(icpt), "excluded_by_null_branch": t3_excluded}
         res["H3"]["p_one_sided"] = res["H3"]["slope"]["p_one_sided"]
-    # H3b: Spearman with recall vs AP across calibrated Type 3 cells
+    # H3b (secondary): Spearman with recall vs AP across calibrated Type 3 cells, hierarchical bootstrap
     cc = [cell_name(3, r, d) for d in CAL_DETECTORS for r in RATES if cell_name(3, r, d) in res["cells"]]
     if len(cc) >= 4:
-        Dm = np.stack([E.diff(c, ref) for c in cc])
+        ests = [E.diff(c, ref) for c in cc]
+        pt = np.array([e.ps.mean() for e in ests])
+        Hb = np.stack([e.hb for e in ests])
         rec = np.array([res["cells"][c]["recall"] for c in cc])
         ap = np.array([res["cells"][c]["ap"] for c in cc])
-        diff = np.array([spearman(rec, Dm[:, i]) - spearman(ap, Dm[:, i]) for i in range(Dm.shape[1])])
-        res["H3b"] = {"cells": cc, "rho_recall": spearman(rec, Dm[:, 0]), "rho_ap": spearman(ap, Dm[:, 0]),
-                      "rho_recall_minus_rho_ap": E.summary(diff, side="less")}
+        d = np.array([spearman(rec, Hb[:, i]) - spearman(ap, Hb[:, i]) for i in range(Hb.shape[1])])
+        res["H3b"] = {"cells": cc, "rho_recall": spearman(rec, pt), "rho_ap": spearman(ap, pt),
+                      "diff_point": spearman(rec, pt) - spearman(ap, pt),
+                      "diff_lo": float(np.nanquantile(d, 0.025)), "diff_hi": float(np.nanquantile(d, 0.975)),
+                      "p_one_sided": float(max((d >= 0).mean(), 1 / (len(d) + 1)))}
 
     # negative controls (TOST)
     res["controls"] = {"rate0": {}, "cleanlab_vs_random": {}}

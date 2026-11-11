@@ -361,3 +361,8 @@ The linker retrained on a different GPU and gave a different embedding, so its t
 **Grid timing implications:**
 - HAM10000 per run is about 45 s on a 4090. On three pods the HAM10000 grid (805 tasks, many reused) takes a few hours.
 - NIH per-run time on a 4090 is not yet measured. Dry run 10 measured 11–17 min on an RTX PRO 4500.
+
+
+## Grid v0.7 (11 Nov 2026, replaces the v0.6 task count)
+
+730 tasks per dataset (1,460 in total) instead of 805 (1,610). Reuse is expected wherever a cleaned set equals another run's: rate-0 cells, size controls when a detector flags nothing, and calibrated cells where a detector leaves the leaky set unchanged. New training is mainly the operating-curve arm (240 tasks per dataset, HAM10000 runs about 35–55 s each on an RTX 4090, NIH several minutes each). Estimate: about 115–175 GPU h in total, USD 100–155 at USD 0.89/h, close to the v0.6 figure. Measured times replace this once tier 0 has run. Analysis (`analysis/analyze.py`) runs on a CPU pod: about 15–30 min per dataset with 16 processes (estimate).
