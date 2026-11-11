@@ -11,10 +11,10 @@ pip install -q pandas pillow > $L/ext_pip.log 2>&1; say "env exit $?"
 CX=/workspace/private/chexlocalize_dl/chexlocalize/CheXpert
 python scripts/build_cache.py --dataset chexpert --csv $CX/val_labels.csv,$CX/test_labels.csv --images $CX \
    --out $P/cache --workers 8 > $L/ext_chexpert.log 2>&1; say "chexpert cache exit $? $(grep CACHE_RESULT $L/ext_chexpert.log | cut -c1-400)"
-[ -s $P/external/pad/fetch_manifest.json ] || python scripts/fetch_pad_ufes20.py --out $P/external/pad > $L/ext_pad_fetch.log 2>&1
+[ -n "$(find $P/external/pad -name "*.png" 2>/dev/null | head -1)" ] || python scripts/fetch_pad_ufes20.py --out $P/external/pad > $L/ext_pad_fetch.log 2>&1
 say "pad fetch: $(grep -E 'FETCH_DONE|size mismatch|no files|Error' $L/ext_pad_fetch.log | tail -3)"
 grep '^FETCH' $L/ext_pad_fetch.log | head -12
-META=$(find $P/external/pad -name metadata.csv | head -1)
+META=$(find $P/external/pad -name metadata.csv | sort | head -1)
 python scripts/build_cache.py --dataset pad --csv "$META" --images $P/external/pad --out $P/cache --workers 8 \
    > $L/ext_pad.log 2>&1; say "pad cache exit $? $(grep -E 'CACHE_RESULT|Error' $L/ext_pad.log | cut -c1-400)"
 python - <<'PY'

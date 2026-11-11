@@ -80,6 +80,28 @@ def main() -> None:
             with zipfile.ZipFile(dest) as z:
                 z.extractall(dest.parent)
             print(f"FETCH unzipped {name}", flush=True)
+    if not any(out.rglob("*.png")):  # images sit in sub-folders the public file API does not list: use "Download All"
+        for url in (f"https://data.mendeley.com/public-api/zip/{a.dataset_id}/download/{a.version}",
+                    f"https://data.mendeley.com/api/datasets-v2/datasets/{a.dataset_id}/zip/download?version={a.version}"):
+            dest = out / "download_all.zip"
+            try:
+                t0 = time.time()
+                sha = download(url, dest)
+            except Exception as e:  # noqa: BLE001
+                print("FETCH download-all failed", url, repr(e)[:200], flush=True)
+                continue
+            if not zipfile.is_zipfile(dest):
+                print("FETCH download-all not a zip", url, dest.stat().st_size, flush=True)
+                continue
+            manifest.append({"file": "download_all.zip", "bytes": dest.stat().st_size, "sha256": sha, "url": url})
+            print(f"FETCH download_all.zip {dest.stat().st_size} bytes {time.time() - t0:.0f}s", flush=True)
+            with zipfile.ZipFile(dest) as z:
+                z.extractall(out / "all")
+            for inner in list((out / "all").rglob("*.zip")):  # image parts are zipped again inside
+                with zipfile.ZipFile(inner) as z:
+                    z.extractall(inner.parent)
+                print(f"FETCH unzipped {inner.name}", flush=True)
+            break
     (out / "fetch_manifest.json").write_text(json.dumps({"dataset": a.dataset_id, "version": a.version,
                                                          "licence": "CC BY 4.0", "files": manifest}, indent=2))
     n_png = sum(1 for _ in out.rglob("*.png"))
