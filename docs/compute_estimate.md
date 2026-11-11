@@ -316,3 +316,48 @@ Run IDs P3-20261110-001 to -013 (HAM -001 to -009, NIH -010 to -013).
 ### Seed decision (11 Nov 2026)
 
 10 seeds for the 13 primary H1/H2 conditions per dataset adds 65 runs per dataset, giving 655 runs per dataset. Estimated extra: about 13–20 GPU h, or USD 10–15. The revised total is about 140–205 GPU h, or about USD 100–150 at USD 0.72/h.
+
+## Grid smoke test (11 Nov 2026, NOT REPORTABLE; RTX 4090 secure, USD 0.89/h, commit 1b6288a)
+
+Pod szzi9r6ja2tjmz in EU-RO-1. It was the only GPU obtainable after five capacity failures for RTX PRO 4500, RTX PRO 4000 and RTX 5090 between 10:27 and 12:06 UTC. Runtime 12:07–12:26 UTC (19 min, about USD 0.28). A CPU pod (cpu3c, 2 vCPU, USD 0.06/h, about 1 min) read the logs back from the volume. Stage `gridtest`, output under /workspace/p3/gridtest. External evaluation was skipped because the external caches do not exist yet.
+
+**What was tested:** the full grid pod path for HAM10000:
+- bootstrap clone at the exact commit;
+- three environments;
+- items, SelfClean, fastdup, ImageNet and linker embeddings;
+- calibration of six detectors;
+- task plan (805 tasks: 655 main + 150 sensitivity);
+- the shared-queue worker for 8 tasks;
+- self-stop.
+
+| Step | Time (RTX 4090, 16 vCPU) | Dry run 10 (RTX PRO 4500) |
+|---|---|---|
+| Environments | 1.7 min | 2.5 min |
+| SelfClean fit + embed | 328 s | 473 s |
+| fastdup | 245 s | 539 s |
+| ImageNet embed | 13 s | 42 s |
+| Linker | 22 s | 85 s |
+| Calibration of 6 detectors | 2 min (CleanVision 116 s; others 1–3 s) | n/a (computed inside runs) |
+| One HAM10000 classifier run | 34–56 s | 49–73 s |
+
+**Checks:**
+- All 8 tasks finished and none failed. The run IDs were P3-20261111-001 to -008.
+- The SelfClean Type 3, 1% task reused the uncleaned run (1.6 s), because SelfClean removed nothing.
+- `runpodctl stop` from inside the pod worked: the pod stopped itself at 12:25:56, so a finished pod stops billing GPU time even if nobody checks.
+
+**Calibrated thresholds versus dry run 10:**
+
+| Detector | Smoke test | Dry run 10 |
+|---|---|---|
+| hash baseline | 0.9375 | 0.9375 |
+| pHash + embedding | 1.0 | 1.0 |
+| CleanVision | 0.9 | 0.9 (consistent with 9 Nov) |
+| fastdup | 0.96328 | 0.96328 |
+| SelfClean | 0.997368 | 0.997369 |
+| **siamese linker** | **0.9447** | **0.9548** |
+
+The linker retrained on a different GPU and gave a different embedding, so its threshold moved. The SelfClean and linker fits are not bit-reproducible across hardware (cuDNN). The grid fits each once per dataset and saves the embedding with a hash, so every condition uses the same fit; the methods must state this.
+
+**Grid timing implications:**
+- HAM10000 per run is about 45 s on a 4090. On three pods the HAM10000 grid (805 tasks, many reused) takes a few hours.
+- NIH per-run time on a 4090 is not yet measured. Dry run 10 measured 11–17 min on an RTX PRO 4500.
