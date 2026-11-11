@@ -40,3 +40,6 @@ and SPIE article-sharing policies, https://www.spiedigitallibrary.org/article-sh
 
 ## Language conflict to settle
 The programme rule is British English in prose, but **JMI requires American English spelling**. Proposal: write the manuscript in American spelling as the journal requires, and keep repository documents in British English. Author to confirm.
+
+
+**Spelling decision (author, 11 Nov 2026):** the manuscript uses American English, as JMI requires. Repository prose stays British English (repo rule).

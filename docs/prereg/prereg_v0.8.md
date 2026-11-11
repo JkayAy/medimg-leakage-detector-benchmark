@@ -1,6 +1,6 @@
-# Pre-registration note: Paper 3 (v0.8 DRAFT, not frozen)
+# Pre-registration note: Paper 3 (v0.8, frozen 11 Nov 2026)
 
-Working title (v0.8, author to confirm): **How much leakage inflation survives automated cleaning? Residual inflation versus retained same-patient leakage across detector representations in medical image classifiers**
+Working title (v0.8, confirmed by the author 11 Nov 2026): **How much leakage inflation survives automated cleaning? Residual inflation versus retained same-patient leakage across detector representations in medical image classifiers**
 
 Author: Ayodele Kolawole. Target freeze: about 14–15 Nov 2026. Target submission: 31 Jan 2027.
 Status: draft. Design decisions 1-5 accepted by the author on 8 Nov 2026 (marked **[DECIDED 8 Nov]**). v0.7 (11 Nov 2026) implements every fix from the first independent hostile review of v0.6 (marked **[v0.7]**); the author approved the full fix package on 11 Nov 2026. v0.8 (11 Nov 2026) implements the fixes from independent hostile review 2 of v0.7 (marked **[v0.8]**), which the author asked for before freezing. Remaining open items are listed in section 10. Items marked **UNVERIFIED** have not been checked at source. No grid experiments have been run. One pre-freeze dry run has been run; see section 5.6.
@@ -151,8 +151,8 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [x] **[v0.7]** Independent hostile review 1 of v0.6 (11 Nov 2026, verdict "major revision"); author approved the full fix package (11 Nov 2026); fixes implemented in code and in this note
 - [x] **[v0.7]** Split facts checked on the fixed split (11 Nov 2026, CPU pod): role counts, positives per label in T, |P| vs k, subgroup columns
 - [x] **[v0.7]** Analysis code written and tested on synthetic run logs (`analysis/analyze.py`, `tests/test_analysis.py`)
-- [ ] **[v0.7]** CLI smoke test of the new cleaning modes on a GPU pod (gridtest, NOT REPORTABLE)
+- [x] **[v0.7/v0.8]** CLI smoke test of every cleaning mode on a GPU pod (11 Nov 2026, 27/27 tasks, NOT REPORTABLE; `docs/compute_estimate.md`)
 - [x] **[v0.7]** Independent hostile review 2 of v0.7 and the code (11 Nov 2026, verdict "major revision": H1 1% cell, H3 confounded by rate and budget, composition, H2 unidentifiable); all four majors and the moderate items fixed in v0.8 and in the code
-- [ ] **[v0.8]** Author confirms the v0.8 changes and the working title
-- [ ] Author freezes: `docs/prereg/FROZEN.md` with date, commit SHA and the SHA-256 hashes listed in section 6
+- [x] **[v0.8]** Author confirmed the v0.8 changes and the working title, and instructed the freeze (11 Nov 2026). Manuscript spelling: American English, as JMI requires (author decision 11 Nov 2026); repository prose stays British English
+- [x] Author froze the note on 11 Nov 2026: `docs/prereg/FROZEN.md` (date, commit SHA and the SHA-256 hashes listed in section 6)
 - [x] Venue: SPIE Journal of Medical Imaging, gold open access (CC BY 4.0, USD 1,675), author decision 11 Nov 2026 (`docs/venue_check.md`). Preprint on arXiv/medRxiv allowed; AI-tool use to be disclosed in Materials and Methods
