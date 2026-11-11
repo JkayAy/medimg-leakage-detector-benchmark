@@ -9,7 +9,7 @@ Facts below come from the journal's or publisher's own pages, read on 11 Nov 202
 
 | Venue | Indexing | Cost | Speed | Fit and notes |
 |---|---|---|---|---|
-| SPIE Journal of Medical Imaging (JMI) | PubMed: yes. A third-party aggregator counts 97 PubMed-indexed JMI articles from 2024–25. Scopus and Web of Science: UNVERIFIED (SPIE's pages blocked automated reading) | Hybrid. Free on the subscription route, or gold OA (CC BY 4.0) from USD 1,675, or USD 1,255 with the 25% society discount (SPIE open-access page). Roughly GBP 1,300, within budget (exchange rate not checked) | No first-decision figure on SPIE pages. Third-party median submission to acceptance: 143 days, including revision | Broad medical-imaging research journal. Scope text read did not mention AI or evaluation explicitly: UNVERIFIED fit. Preprint policy: UNVERIFIED |
+| SPIE Journal of Medical Imaging (JMI) | **Confirmed on the JMI About page (built-in browser, 11 Nov 2026):** PubMed, PubMed Central, Scopus, Web of Science (ESCI), Inspec, Ei Compendex, Embase. CiteScore 2025: 3.4; Impact Factor 2.3 (Clarivate JCR 2026) | Hybrid. Free on the subscription route, or gold OA (CC BY 4.0) from USD 1,675, or USD 1,255 with the 25% society discount (SPIE open-access page). Roughly GBP 1,300, within budget (exchange rate not checked) | No first-decision figure on the About page. Third-party median submission to acceptance: 143 days, including revision | Scope (About page) includes "computer-aided diagnosis and quantitative image analysis including ... machine learning, and deep learning in decision support" and "technology assessment methodology": good fit. Editorial board includes FDA and NIH Clinical Center staff. Preprint policy: UNVERIFIED (author-guideline pages are behind a CAPTCHA) |
 | Journal of Imaging Informatics in Medicine (SIIM, Springer) | MEDLINE, PubMed Central, Scopus, SCIE (journal page) | Hybrid. Free on the subscription route ("no APC charges apply"); OA GBP 3,090, over budget | Median submission to first decision 4 days (journal page; probably includes desk decisions; metrics shown are 2022–23) | Official journal of SIIM. Audience: imaging informatics and data handling, close to the NHS-buyer angle. Preprint policy not stated on the page read |
 | MELBA (Machine Learning for Biomedical Imaging) | Not stated on its pages: **fails rule 1 until confirmed** | Free ("no publication charges"; USD 10 submission fee); CC BY 4.0 | No target times stated | Best methodological fit (lists "comparative empirical studies" in scope). arXiv preprints allowed; the accepted PDF is hosted on arXiv |
 | Radiology: Artificial Intelligence (RSNA) | Not checked at source | Subscription journal per RSNA (2026); OA fee not found | Not found | Highest prestige for imaging AI. Not fully checked |
@@ -17,15 +17,14 @@ Facts below come from the journal's or publisher's own pages, read on 11 Nov 202
 
 ## Trade-off
 
-- **JMI gold OA** is the only checked option that uses the planned payment within budget and is confirmed in PubMed. Before choosing it:
-  - confirm Scopus/Web of Science indexing, review-time statistics and preprint policy on SPIE's own pages (manual check: SPIE blocked automated reading);
-  - confirm that the scope covers AI evaluation methodology.
+- **JMI gold OA** is the only checked option that uses the planned payment within budget. Indexing (Scopus, PubMed, Web of Science ESCI) and scope fit are now confirmed on its About page. Still to confirm: preprint (arXiv) policy and review-time statistics, which sit on author-guideline pages behind a CAPTCHA.
 - **JIIM on the subscription route** has the strongest confirmed indexing and costs nothing, but gives no open access (green OA only if the journal's self-archiving policy allows it, UNVERIFIED). It also has a practitioner audience.
 - **MELBA** is the best fit and free, but cannot be chosen under the programme rules unless its Scopus or PubMed indexing is confirmed.
 
 All three need a revision round as usual. A first decision in about 3 months is realistic; acceptance in the same window is not.
 
 ## Sources
+- JMI About page (scope, indexing, metrics): https://www.spiedigitallibrary.org/journals/journal-of-medical-imaging/about
 - SPIE open access models and fees: https://medicalimaging.spiedigitallibrary.org/journals/open-access
 - JMI third-party metrics (aggregator, not the journal): https://www.journalmetrics.org/journal/journal-of-medical-imaging
 - JIIM journal page: https://link.springer.com/journal/10278 ; fees: https://link.springer.com/journal/10278/how-to-publish-with-us
