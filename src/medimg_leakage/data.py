@@ -119,7 +119,7 @@ def build_cache(paths: list[str], size: int, out_path: str | Path, mode: str = "
 CHEXPERT_TO_NIH = {"Atelectasis": "Atelectasis", "Cardiomegaly": "Cardiomegaly", "Consolidation": "Consolidation",
                    "Edema": "Edema", "Pleural Effusion": "Effusion", "Pneumonia": "Pneumonia",
                    "Pneumothorax": "Pneumothorax"}
-CHEXPERT_COLUMNS = {"Path", "Sex", "Age", "Frontal/Lateral"} | set(CHEXPERT_TO_NIH)
+CHEXPERT_COLUMNS = {"Path"} | set(CHEXPERT_TO_NIH)  # Sex, Age, Frontal/Lateral used when present (test CSV lacks them)
 # PAD-UFES-20 diagnostic -> HAM10000 dx. SCC has no HAM10000 class (HAM's akiec covers actinic keratosis and
 # intraepithelial carcinoma/Bowen's disease, not invasive SCC): excluded in the primary analysis and mapped
 # to akiec in a sensitivity analysis.
@@ -141,17 +141,14 @@ def chexpert_manifest(csv_paths: list[str | Path], image_root: str | Path) -> pd
         f["source_csv"] = Path(p).name
         frames.append(f)
     df = pd.concat(frames, ignore_index=True)
-    df = df[df["Frontal/Lateral"].astype(str).str.lower() == "frontal"].reset_index(drop=True)
-    root = Path(image_root)
-
-    def resolve(rel: str) -> str:
-        rel_p = Path(rel)
-        for cand in (root / rel_p, root / Path(*rel_p.parts[1:])):
-            if cand.is_file():
-                return str(cand)
-        return ""
-
-    df["path"] = df["Path"].map(resolve)
+    view = (df["Frontal/Lateral"].fillna("").astype(str).str.lower() if "Frontal/Lateral" in df
+            else pd.Series("", index=df.index))
+    frontal = (view == "frontal") | ((view == "") & df["Path"].str.contains("frontal", case=False))
+    df = df[frontal].reset_index(drop=True)
+    # Files are matched on patient/study/view, which is unique across CheXpert's validation and test sets
+    # (CSV paths say 'CheXpert-v1.0/valid/...' or 'test/...'; folder names on disk may differ).
+    on_disk = {"/".join(f.parts[-3:]): f for f in Path(image_root).rglob("*.jpg")}
+    df["path"] = df["Path"].map(lambda rel: str(on_disk.get("/".join(Path(rel).parts[-3:]), "")))
     n_missing = int((df["path"] == "").sum())
     if n_missing:
         raise FileNotFoundError(f"{n_missing} CheXpert frontal images not found under {image_root}")
@@ -165,8 +162,8 @@ def chexpert_manifest(csv_paths: list[str | Path], image_root: str | Path) -> pd
     for lab in NIH_LABELS:
         if lab not in df:
             df[lab] = np.nan
-    df["sex"] = df["Sex"].astype(str)
-    df["age"] = pd.to_numeric(df["Age"], errors="coerce")
+    df["sex"] = df["Sex"].fillna("unknown").astype(str) if "Sex" in df else "unknown"
+    df["age"] = pd.to_numeric(df["Age"], errors="coerce") if "Age" in df else np.nan
     df["image_id"] = df["Path"]
     return df
 

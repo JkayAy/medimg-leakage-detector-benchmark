@@ -32,6 +32,14 @@ def test_chexpert_manifest_frontal_only_and_label_mapping(tmp_path):
     assert len(df) == 3 and df["group_id"].nunique() == 3
     assert np.isnan(df.loc[0, "Edema"]) and df.loc[0, "Edema__uncertain"] == 1     # U-Ignore
     assert df["Effusion"].notna().all() and df["Mass"].isna().all()                # mapped vs unmapped
+    # test-set style CSV: no Sex/Age/Frontal columns, frontal read from the file name, different folder name
+    trow = {"Path": "test/patient65100/study1/view1_frontal.jpg"} | {k: 1.0 for k in CHEXPERT_TO_NIH}
+    lrow = {"Path": "test/patient65100/study1/view2_lateral.jpg"} | {k: 1.0 for k in CHEXPERT_TO_NIH}
+    for r in (trow, lrow):
+        _png(tmp_path / "img" / "CheXpert" / r["Path"])
+    pd.DataFrame([trow, lrow]).to_csv(tmp_path / "test_labels.csv", index=False)
+    both = chexpert_manifest([tmp_path / "valid.csv", tmp_path / "test_labels.csv"], tmp_path / "img")
+    assert len(both) == 4 and both["age"].isna().sum() == 1 and (both["sex"] == "unknown").sum() == 1
     pd.DataFrame({"Path": ["x"]}).to_csv(tmp_path / "bad.csv", index=False)
     with pytest.raises(ValueError):
         chexpert_manifest([tmp_path / "bad.csv"], tmp_path / "img")
