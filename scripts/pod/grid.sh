@@ -5,7 +5,8 @@
 #   P3_OUT        output root on the volume, e.g. /workspace/p3/grid  (gridtest: /workspace/p3/gridtest)
 #   P3_SETUP      datasets this pod prepares if not yet prepared, e.g. "ham" or "nih" or "" (none)
 #   P3_DATASETS   datasets this pod then works on, in order, e.g. "ham nih"
-#   P3_TIERS      tiers to work on (default 0,1,2,3);  P3_MAXTASKS  stop after N tasks per dataset (0 = all)
+#   P3_TIERS      tiers to work on (default 0,1,2,3,4);  P3_MAXTASKS  stop after N tasks per dataset (0 = all)
+#   P3_SMOKE      1 = gridtest code check: tiny random-weight classifier, one task per cleaning mode
 set -u
 P=/workspace/p3; L=$P/logs; OUT=${P3_OUT:?}; STAGE=${P3_STAGE:?}; mkdir -p $L $OUT
 POD=${RUNPOD_POD_ID:-pod}
@@ -13,6 +14,7 @@ say() { echo "P3GRIDPOD $(date -u +%H:%M:%S) $*"; }
 cd /opt/p3repo || { echo "P3BOOT_FAIL repo"; exit 1; }
 say "start pod=$POD stage=$STAGE setup='${P3_SETUP:-}' datasets='${P3_DATASETS:-}' commit=$P3_COMMIT $(nvidia-smi --query-gpu=name --format=csv,noheader)"
 if [ "$STAGE" = grid ] && [ ! -f docs/prereg/FROZEN.md ]; then say "REFUSED: prereg not frozen in this commit"; exit 1; fi
+SMOKE=""; [ "${P3_SMOKE:-0}" = 1 ] && { [ "$STAGE" = gridtest ] || { say "REFUSED: smoke is gridtest only"; exit 1; }; SMOKE="--smoke --sample-modes --n-boot 20"; }
 pip install -q uv pandas pillow ImageHash==4.3.2 cleanvision==0.3.7 cleanlab==2.9.0 scikit-learn > $L/grid_pip_$POD.log 2>&1; say "main env exit $?"
 step() { local name=$1; shift; local S=$(date +%s); "$@" > $L/grid_${name}_$POD.log 2>&1; local rc=$?
          say "$name exit=$rc secs=$(( $(date +%s) - S )) $(tr '\r' '\n' < $L/grid_${name}_$POD.log | grep -E '^(ITEMS|[A-Z]+_EMBED|P3CALIB)' | tail -1 | cut -c1-500)"; return $rc; }
@@ -48,7 +50,7 @@ done
 
 for DS in ${P3_DATASETS:-}; do
   python scripts/grid_worker.py --plan $OUT/$DS/plan.csv --out $OUT --cache-dir $P/cache --stage $STAGE \
-       --tiers ${P3_TIERS:-0,1,2,3} --max-tasks ${P3_MAXTASKS:-0} --workers 10 2>&1 \
+       --tiers ${P3_TIERS:-0,1,2,3,4} --max-tasks ${P3_MAXTASKS:-0} --workers 10 $SMOKE 2>&1 \
     | tee -a $L/grid_${DS}_worker_$POD.log | grep --line-buffered '^P3GRID'
   say "$DS worker exit=${PIPESTATUS[0]}"
 done

@@ -109,6 +109,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--smoke", action="store_true", help="code tests only (random-weight tiny model)")
+    ap.add_argument("--sample-modes", action="store_true",
+                    help="gridtest only: one seed-0 task per (type, cleaning mode, scorer), highest rate first")
     ap.add_argument("--wait-setup-min", type=float, default=240, help="wait this long for <out>/<ds>/SETUP_DONE")
     a = ap.parse_args()
 
@@ -118,6 +120,11 @@ def main() -> None:
         raise SystemExit("refusing --stage grid: docs/prereg/FROZEN.md is not in this commit (prereg not frozen)")
     plan = pd.read_csv(a.plan, keep_default_na=False, na_values={"budget_mult": [""]})
     plan = plan[plan["tier"].isin([int(x) for x in a.tiers.split(",")])]
+    if a.sample_modes:
+        if a.stage == "grid":
+            raise SystemExit("--sample-modes is for gridtest only")
+        plan = plan[plan["seed"] == 0].sort_values("rate", ascending=False, kind="stable") \
+            .drop_duplicates(["leak_type", "threshold_mode", "detector", "matched"]).sort_values("tier", kind="stable")
     ds = plan["dataset"].iloc[0]
     setup = Path(a.out) / ds / "SETUP_DONE"
     t0 = time.monotonic()
