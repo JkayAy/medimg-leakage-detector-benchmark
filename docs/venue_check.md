@@ -49,3 +49,8 @@ All three need a revision round as usual. A first decision in about 3 months is 
 - **References:** numbered in order of first citation.
 - **LLM use:** must be documented in Methods. AI-assisted copy editing need not be declared. LLMs cannot be authors.
 - **Files:** Word (.docx) or LaTeX. Language must be checked for linguistic accuracy. No spelling variant found in the text checked.
+
+
+## Decision update (11 Nov 2026, author)
+
+Target changed to the **Journal of Imaging Informatics in Medicine, subscription route (no fee), with an arXiv preprint**. Fallback: SPIE Journal of Medical Imaging, also on its free subscription route. Reasons: stronger indexing (SCIE and MEDLINE, against ESCI for JMI), close scope fit (the SIIM journal, which covers imaging data handling and curation), no publication fee, and preprints allowed. Correction to an earlier chat statement: JMI is hybrid, not fully open access, so it can also be published there free.

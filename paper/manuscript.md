@@ -1,7 +1,7 @@
 ---
 title: "How much leakage inflation survives automated cleaning? Residual inflation versus retained same-patient leakage across detector representations in medical image classifiers"
 author: "Ayodele Kolawole"
-status: "DRAFT v0.1, 11 Nov 2026. American English (journal requirement). Every number marked [RESULT: ...] comes from the frozen analysis of logged grid runs and is filled in only after tiers 0-2 are complete. Pre-registration: docs/prereg/prereg_v0.8.md (frozen 11 Nov 2026)."
+status: "DRAFT v0.1, 11 Nov 2026. Target: Journal of Imaging Informatics in Medicine (fallback SPIE JMI); convert to British English and the Springer layout (150-250-word unstructured abstract, 4-6 keywords, Statements and Declarations before references) at typesetting. Every number marked [RESULT: ...] comes from the frozen analysis of logged grid runs and is filled in only after tiers 0-2 are complete. Pre-registration: docs/prereg/prereg_v0.8.md (frozen 11 Nov 2026)."
 ---
 
 <!-- Drafting rules: no result without a logged run (placeholders below); references only from paper/references.md
