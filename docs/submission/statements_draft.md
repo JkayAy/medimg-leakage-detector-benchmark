@@ -34,7 +34,7 @@ All design decisions were made by the author and recorded in a pre-registration 
 Ayodele Kolawole: Conceptualization, Data curation, Formal analysis, Funding acquisition (self-funded), Investigation, Methodology, Project administration, Resources, Software, Validation, Visualization, Writing – original draft, Writing – review & editing.
 
 ## Biography (75 words maximum; author to edit)
-Ayodele Kolawole is an independent artificial intelligence engineer and researcher in the United Kingdom. He received his MSc degree in artificial intelligence with distinction from Teesside University and his BSc degree in computer science from the University of Ilorin. His research interests include evaluation methodology for medical imaging AI, data leakage and curation, and explainable AI for chest radiography. [60 words]
+Ayodele Kolawole is an independent artificial intelligence engineer and researcher in the United Kingdom. He received his MSc degree in artificial intelligence with distinction from Teesside University and his BSc degree in computer science from the University of Ilorin. His research interests include evaluation methodology for medical imaging AI, data leakage and curation, and explainable AI for chest radiography. [59 words]
 
 ## Acknowledgments
 [Any people to thank.] [Language-editing AI use, if any, disclosed here as well.]
