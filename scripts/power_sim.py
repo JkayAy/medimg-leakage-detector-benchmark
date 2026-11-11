@@ -5,8 +5,8 @@ Model for one cell (dataset x leak type x rate x detector), per seed s = 1..k:
 with I the true residual inflation, e ~ N(0, sigma_seed^2) training-seed noise (correlation rho between
 the two conditions run with the same seed), and (t_cell - t_ref) ~ N(0, sigma_T^2) the part of the fixed-
 test-set sampling error that does not cancel in a paired difference. The estimate is the mean over seeds of
-the paired differences; the 95% interval uses a t quantile with k-1 df for the seed part and adds the
-test-set part in quadrature. Decision rules from prereg section 6 with delta = 0.01:
+the paired differences; the 95% interval is t(k-1) x sqrt(SE_seed^2 + sigma_T^2), exactly as in
+analysis/analyze.py (v2, 11 Nov 2026: v1 applied t only to the seed part and 1.96 to the test-set part). Decision rules from prereg section 6 with delta = 0.01:
     "survives cleaning"  lower bound > delta;   "cleaning works"  upper bound < delta;   else inconclusive.
 The sigma values are a grid of assumptions, not estimates.
 """
@@ -27,11 +27,12 @@ def simulate(I, sigma_seed, sigma_T, rho, k, delta=0.01, n=20000, rng=None):
     d = I + e[..., 0] - e[..., 1]                                     # per-seed paired differences
     est = d.mean(1) + rng.normal(0, sigma_T, n)
     se_seed = d.std(1, ddof=1) / np.sqrt(k)
-    hw = np.sqrt((stats.t.ppf(0.975, k - 1) * se_seed) ** 2 + (1.96 * sigma_T) ** 2)
+    hw = stats.t.ppf(0.975, k - 1) * np.sqrt(se_seed ** 2 + sigma_T ** 2)
     lo, hi = est - hw, est + hw
     return {"p_survives": float((lo > delta).mean()), "p_works": float((hi < delta).mean()),
             "p_inconclusive": float(((lo <= delta) & (hi >= delta)).mean()),
-            "p_excludes_zero": float((lo > 0).mean()), "median_halfwidth": float(np.median(hw))}
+            "p_excludes_zero": float((lo > 0).mean()), "median_halfwidth": float(np.median(hw)),
+            "p_one_sided_0025": float((est / np.sqrt(se_seed ** 2 + sigma_T ** 2) > stats.t.ppf(0.975, k - 1)).mean())}
 
 
 def main():

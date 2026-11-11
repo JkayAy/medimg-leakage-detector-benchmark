@@ -115,18 +115,22 @@ def _rng(cond: Condition, salt: int) -> np.random.Generator:
 
 def build_condition(cond: Condition, train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame,
                     image_col: str, score_fn=None, score_cache: dict | None = None,
-                    threshold: float | None = None, n_remove: int | None = None) -> tuple[pd.DataFrame, dict]:
+                    threshold: float | None = None, n_remove: int | None = None,
+                    donor: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     """Return (training frame for the classifier, record for the log). n_remove is the matched detector's
     flagged count, needed only for random_removal@<det>."""
     mode, base, mult = cleaning_mode(cond.detector)
     if cond.leak_type == 0 or mode == "random_removal":
         leaky = inject(train, test_T, test_P, 1, 0.0, cond.seed, image_col)
     else:
-        leaky = inject(train, test_T, test_P, cond.leak_type, cond.rate, cond.seed, image_col)
+        leaky = inject(train, test_T, test_P, cond.leak_type, cond.rate, cond.seed, image_col, donor=donor)
+    if cond.leak_type == 4 and mode != "none":
+        raise ValueError("the donor control is never cleaned")
     k = int(leaky["is_leak"].sum())
     inj = leaky[leaky["is_leak"] == 1]
-    rec = {"condition": cond.key, "mode": mode, "leaky_rows": int(len(leaky)), "injected": k,
-           "realised_rate": k / len(test_T),
+    n_donor = int((leaky["leak_type"] == 4).sum()) if "leak_type" in leaky else 0
+    rec = {"condition": cond.key, "mode": mode, "leaky_rows": int(len(leaky)), "injected": k, "donor_rows": n_donor,
+           "realised_rate": max(k, n_donor) / len(test_T),
            "exposure_fraction": inj["group_id"].nunique() / max(test_T["group_id"].nunique(), 1),
            "leak_groups": sorted(inj["group_id"].astype(str).unique())}
     flag = np.zeros(len(leaky), bool)
@@ -136,12 +140,14 @@ def build_condition(cond: Condition, train: pd.DataFrame, test_T: pd.DataFrame, 
         if n_remove is None:
             raise ValueError("random_removal needs the matched detector's flagged count")
         rec["matched_detector"], rec["matched_flagged"] = base, int(n_remove)
+        rec["matched_capped"] = int(n_remove) > len(leaky)
         flag[_rng(cond, 11).choice(len(leaky), size=min(int(n_remove), len(leaky)), replace=False)] = True
     elif mode == "budget" and base == "random":
         n = int(mult * k + 0.5)
         flag[_rng(cond, 13).choice(len(leaky), size=min(n, len(leaky)), replace=False)] = True
         rec["budget"] = {"multiple_of_k": mult, "n_remove": n}
         rec["detector"] = detector_metrics(flag.astype(float), leaky["is_leak"].to_numpy(), 0.5)
+        rec["detector"]["ap"] = float("nan")  # AP is undefined for a random ranking of binary flags
     else:
         if score_fn is None:
             raise ValueError("a cleaned condition needs a detector score function")

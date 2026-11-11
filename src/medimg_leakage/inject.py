@@ -12,6 +12,11 @@ Draws are nested across rates within a seed: for a fixed (type, seed) the images
 rate are a prefix of those injected at a higher rate. This reduces between-rate noise and is stated in
 the methods. T is never modified.
 
+Donor control (v0.8, leak_type 4): the same number of rows as type 3 at that rate replaces reference rows,
+but the replacements are images of calibration-split groups (calib_T and calib_P), which share no group
+with T. They are NOT leakage (is_leak = 0, donor = 1). The contrast type 3 - donor separates patient identity
+from the change in training-data composition that adding test-side images causes.
+
 Type 3 is limited by the pool: if round(rate * |T|) exceeds |P|, all of P is injected and the realised
 rate (k / |T|) is logged and reported (HAM10000 at 25%: 400 of 402 requested). This is a fixed rule.
 
@@ -29,6 +34,7 @@ import pandas as pd
 
 RATES = (0.0, 0.01, 0.05, 0.10, 0.25)
 TYPES = (1, 2, 3)
+DONOR = 4  # composition control (v0.8): same count as type 3, images of calibration-split groups (not in T)
 
 # Fixed perturbation ranges for type 2 (prereg: re-encoding, resize, small crop, brightness/contrast).
 PERTURB_RANGES = {
@@ -87,11 +93,13 @@ def n_realised(leak_type: int, rate: float, n_test: int, n_pool: int) -> int:
 
 
 def inject(train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame, leak_type: int, rate: float,
-           seed: int, image_col: str) -> pd.DataFrame:
+           seed: int, image_col: str, donor: pd.DataFrame | None = None) -> pd.DataFrame:
     """Return the leaky training set for (type, rate, seed): the reference set with k rows replaced by k
-    injected rows. Reference rows keep is_leak = 0."""
+    injected rows. Reference rows keep is_leak = 0. leak_type 4 (donor control) needs `donor`."""
+    if leak_type == DONOR:
+        return _inject_donor(train, test_T, test_P, rate, seed, image_col, donor)
     if leak_type not in TYPES:
-        raise ValueError(f"leak_type must be one of {TYPES}")
+        raise ValueError(f"leak_type must be one of {TYPES} or {DONOR}")
     if rate not in RATES:
         raise ValueError(f"rate {rate} is not a pre-registered rate {RATES}")
     base = train.copy()
@@ -119,6 +127,35 @@ def inject(train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame, leak
     drop = set(_order(base, image_col, src_seed + 7)[image_col].iloc[:k])
     kept = base[~base[image_col].isin(drop)]
     # injected rows keep their true (test) group_id: sharing a group with T is what makes them leakage
+    return pd.concat([kept, inj], ignore_index=True)
+
+
+def _base(train: pd.DataFrame) -> pd.DataFrame:
+    base = train.copy()
+    base["is_leak"], base["leak_type"] = 0, 0
+    base["leak_target_group"], base["leak_target_image"], base["perturb"] = "", "", ""
+    return base
+
+
+def _inject_donor(train, test_T, test_P, rate, seed, image_col, donor):
+    if donor is None:
+        raise ValueError("the donor control needs the donor frame (calibration-split images)")
+    if rate not in RATES:
+        raise ValueError(f"rate {rate} is not a pre-registered rate {RATES}")
+    if set(donor["group_id"]) & set(test_T["group_id"]):
+        raise ValueError("donor images must not share a group with T")
+    base = _base(train)
+    k = n_realised(3, rate, len(test_T), len(test_P))  # matched to type 3 at this rate
+    if k == 0:
+        return base.reset_index(drop=True)
+    if k > len(donor):
+        raise ValueError(f"donor pool has {len(donor)} images, {k} needed")
+    src_seed = seed * 10 + DONOR
+    inj = _order(donor, image_col, src_seed).iloc[:k].copy()
+    inj["is_leak"], inj["leak_type"], inj["donor"] = 0, DONOR, 1
+    inj["leak_target_group"], inj["leak_target_image"], inj["perturb"] = "", "", ""
+    drop = set(_order(base, image_col, seed * 10 + 3 + 7)[image_col].iloc[:k])  # same rows type 3 replaces
+    kept = base[~base[image_col].isin(drop)]
     return pd.concat([kept, inj], ignore_index=True)
 
 

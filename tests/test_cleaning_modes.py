@@ -72,3 +72,19 @@ def test_exposure_recorded(frames):
     _, rec = build_condition(Condition("x", 3, 0.10, "none", 0), train, T, P, "image_id")
     assert rec["exposure_fraction"] == len(rec["leak_groups"]) / T["group_id"].nunique()
     assert rec["retained_leak_groups"] == rec["leak_groups"]
+
+
+def test_donor_control_matches_type3_count_and_replaced_rows(frames):
+    from medimg_leakage.inject import inject, replaced_rows
+    train, T, P = frames
+    donor = pd.DataFrame({"image_id": [f"c{i}" for i in range(80)], "group_id": [f"cg{i // 2}" for i in range(80)],
+                          "label": 0})
+    t3 = inject(train, T, P, 3, 0.25, 2, "image_id")
+    d4 = inject(train, T, P, 4, 0.25, 2, "image_id", donor=donor)
+    assert len(d4) == len(train) and int(d4["is_leak"].sum()) == 0
+    assert int((d4["leak_type"] == 4).sum()) == int(t3["is_leak"].sum())
+    assert replaced_rows(train, d4[d4["leak_type"] != 4], "image_id") == replaced_rows(train, t3, "image_id")
+    out, rec = build_condition(Condition("x", 4, 0.25, "none", 2), train, T, P, "image_id", donor=donor)
+    assert rec["donor_rows"] == int(t3["is_leak"].sum()) and rec["exposure_fraction"] == 0
+    with pytest.raises(ValueError):
+        inject(train, T, P, 4, 0.25, 2, "image_id", donor=T)  # donor must not share groups with T

@@ -39,7 +39,8 @@ def main() -> None:
     ap.add_argument("--cache-dir", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--emb-dir", help="default <out>/<dataset>/emb")
-    ap.add_argument("--leak-type", type=int, choices=[0, 1, 2, 3], required=True)
+    ap.add_argument("--leak-type", type=int, choices=[0, 1, 2, 3, 4], required=True,
+                    help="4 = donor composition control (calibration-split images, uncleaned only)")
     ap.add_argument("--rate", type=float, required=True)
     ap.add_argument("--detector", default="none")
     ap.add_argument("--seed", type=int, required=True)
@@ -95,8 +96,12 @@ def main() -> None:
         recipe = Recipe(arch="resnet18", multilabel=cfg["multilabel"], n_out=cfg["n_out"], pretrained=False,
                         batch_size=16, max_epochs=1, patience=1, workers=0)
     tr, T, P = parts["train"], parts["test_T"], parts["test_P"]
-    lt = a.leak_type or 1
-    leaky = inject(tr, T, P, lt, a.rate if a.leak_type else 0.0, a.seed, image_col)
+    if a.leak_type == 4 and a.detector != "none":
+        raise SystemExit("the donor control (--leak-type 4) is never cleaned")
+    lt = a.leak_type if a.leak_type in (1, 2, 3) else (1 if a.leak_type == 0 else 4)
+    import pandas as pd
+    donor = pd.concat([parts["calib_T"], parts["calib_P"]], ignore_index=True)
+    leaky = inject(tr, T, P, lt, a.rate if a.leak_type else 0.0, a.seed, image_col, donor=donor)
     cal = [inject(tr, parts["calib_T"], parts["calib_P"], t, 0.10, SPLIT_SEED, image_col) for t in (1, 2, 3)]
 
     def fns_for(name):
@@ -164,7 +169,6 @@ def main() -> None:
     ext_npy = Path(a.cache_dir) / f"{ext_name}_224.npy"
     external = None
     if ext_npy.is_file():
-        import pandas as pd
         external = (ext_name, pd.read_csv(Path(a.cache_dir) / f"{ext_name}_224_index.csv"),
                     np.load(ext_npy, mmap_mode="r"))
     elif a.stage == "grid":

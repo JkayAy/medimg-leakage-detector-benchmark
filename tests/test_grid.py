@@ -9,15 +9,15 @@ from grid_plan import plan  # noqa: E402
 from grid_worker import Queue  # noqa: E402
 
 
-def test_plan_matches_prereg_v07():
+def test_plan_matches_prereg_v08():
     d = plan("nih")
     conds = d.drop_duplicates(["leak_type", "rate", "label"])
-    assert len(conds) == 1 + 12 + 30 + 16 + 8 + 48 + 10 == 125
+    assert len(conds) == 1 + 12 + 30 + 16 + 8 + 48 + 10 + 2 == 127
     prim = d[d["primary"]].drop_duplicates(["leak_type", "rate", "label"])
-    assert len(prim) == 1 + 4 * 5                      # reference + Type 3 x 4 rates x (none, 2 detectors, 2 controls)
+    assert len(prim) == 1 + 4 * 5 + 2 + 2              # + donor controls + the two H2 budget cells
     assert set(d.loc[d["primary"], "seed"]) == set(range(10))
     assert set(d.loc[~d["primary"], "seed"]) == set(range(5))
-    assert len(d) == 125 * 5 + 21 * 5 == 730
+    assert len(d) == 127 * 5 + 25 * 5 == 760
     assert set(d.loc[d["leak_type"] == 2, "seed"]) == set(range(5))
     bud = d[d["threshold_mode"] == "budget"]
     assert set(bud["detector"]) >= {"random", "cleanlab", "selfclean"} and set(bud["leak_type"]) == {3}

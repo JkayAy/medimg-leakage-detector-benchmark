@@ -11,7 +11,11 @@ the seed mean, B = 2,000, the same group draw for every run so all comparisons a
 95% intervals and one-sided p-values use t with k - 1 degrees of freedom (prereg section 6). A hierarchical
 percentile bootstrap (seeds and groups resampled) is reported alongside as a sensitivity analysis.
 
-Decision rules (fixed before the grid; delta = 0.01 AUROC):
+Decision rules (prereg v0.8, fixed before the grid; delta = 0.01 AUROC). Superseded v0.7 wording below is
+replaced by: H1 over 10% and 25% only; H2 on the budget arm (SelfClean@budget1 vs hash@budget1, Type 3, 10%);
+H3 with rate x budget fixed effects and an identifiability rule; H3b within-rate; Holm always over all six
+tests; donor composition control and unexposed-subset control; no analysis until tiers 0-2 are complete.
+v0.7 text, kept for the record:
   H1  hash baseline, Type 3: residual > 0 at each of 1, 5, 10, 25%. Intersection-union test: p_H1 is the
       largest of the four one-sided p-values; H1 holds if p_H1 (Holm-adjusted) < 0.05. Each cell is also
       classed by delta: 'inflation survives' (lower bound > delta), 'cleaning works' (upper bound < delta),
@@ -52,6 +56,15 @@ sys.path.insert(0, str(REPO / "src"))
 DELTA = 0.01
 ALPHA = 0.05
 RATES = [0.01, 0.05, 0.10, 0.25]
+H1_RATES = [0.10, 0.25]  # v0.8: confirmatory rates; 1% and 5% are descriptive (exposure too small, power_check.md)
+BUDGET_SCORERS = ["hash_baseline", "phash_embedding", "selfclean", "fastdup", "cleanvision", "linker", "cleanlab",
+                  "random"]
+BUDGET_RATES = [0.10, 0.25]
+BUDGET_MULTS = [0.5, 1.0, 2.0]
+H2_CELLS = [(3, 0.10, "selfclean@budget1"), (3, 0.10, "hash_baseline@budget1")]
+H3_MIN_RECALL_SPREAD = 0.10  # H3 identifiable if recall range across scorers >= 0.10 in at least half the strata
+DONOR_RATES = [0.10, 0.25]
+PRIMARY_LABELS = {"none", "hash_baseline", "selfclean", "random_removal@hash_baseline", "random_removal@selfclean"}
 CAL_DETECTORS = ["hash_baseline", "phash_embedding", "selfclean", "fastdup", "cleanvision", "linker"]
 SUB_MIN_POS = 20  # as in experiment.SUB_MIN_POS
 EXT_MIN_POS = 20  # external labels/classes entering the H5 macro AUROC (fixed from labels only)
@@ -120,7 +133,7 @@ class SortedScores:
 
 
 def macro_boot(Y: np.ndarray, S: np.ndarray, cols: list[int], W: np.ndarray, masks: dict[str, np.ndarray],
-               chunk: int = 100) -> dict[str, np.ndarray]:
+               chunk: int = 100, mask_cols: dict[str, list[int]] | None = None) -> dict[str, np.ndarray]:
     """Macro AUROC over a fixed label set for every resample (rows of W) and every mask. Row 0 of the
     result is the full-sample point estimate (unit weights)."""
     ss = {j: SortedScores(Y[:, j], S[:, j]) for j in cols}
@@ -128,9 +141,10 @@ def macro_boot(Y: np.ndarray, S: np.ndarray, cols: list[int], W: np.ndarray, mas
     for name, mask in masks.items():
         # a subset (exposed groups, subgroup) uses the eligible labels with >= SUB_MIN_POS positives and
         # negatives inside it; the set is fixed by labels only, so cell and reference use the same set
-        Ym = Y[mask]
-        use = cols if mask.all() else [j for j in cols if np.nansum(Ym[:, j]) >= SUB_MIN_POS
-                                       and np.nansum(1 - Ym[:, j]) >= SUB_MIN_POS]
+        if mask_cols is not None and name in mask_cols:
+            use = mask_cols[name]
+        else:
+            use = cols if mask.all() else subset_cols(Y, cols, mask)
         if not use:
             continue
         Wm = np.vstack([mask[None, :].astype(np.float32), W * mask[None, :]])
@@ -139,6 +153,11 @@ def macro_boot(Y: np.ndarray, S: np.ndarray, cols: list[int], W: np.ndarray, mas
             vals[c0:c0 + chunk] = np.mean([ss[j].auroc(Wm[c0:c0 + chunk]) for j in use], axis=0)
         out[name] = vals
     return out
+
+
+def subset_cols(Y: np.ndarray, cols: list[int], mask: np.ndarray) -> list[int]:
+    Ym = Y[mask]
+    return [j for j in cols if np.nansum(Ym[:, j]) >= SUB_MIN_POS and np.nansum(1 - Ym[:, j]) >= SUB_MIN_POS]
 
 
 def calib_boot(Y: np.ndarray, S: np.ndarray, cols: list[int], W: np.ndarray, bins: int = 15) -> dict[str, np.ndarray]:
@@ -159,8 +178,8 @@ def calib_boot(Y: np.ndarray, S: np.ndarray, cols: list[int], W: np.ndarray, bin
 _SHARED: dict = {}
 
 
-def _init(Y, cols, W, mask_bank):
-    _SHARED.update(Y=Y, cols=cols, W=W, masks=mask_bank)
+def _init(Y, cols, W, mask_bank, mask_cols=None):
+    _SHARED.update(Y=Y, cols=cols, W=W, masks=mask_bank, mask_cols=mask_cols or {})
 
 
 def _job(args):
@@ -169,7 +188,7 @@ def _job(args):
     Y, cols, W = _SHARED["Y"], _SHARED["cols"], _SHARED["W"]
     masks = {m: _SHARED["masks"][m] for m in mask_names}
     S = np.load(probs_path).astype(np.float32)
-    out = macro_boot(Y, S, cols, W, masks)
+    out = macro_boot(Y, S, cols, W, masks, mask_cols=_SHARED["mask_cols"])
     if with_calib:
         out |= {f"calib:{k}": v for k, v in calib_boot(Y, S, cols, W).items()}
     return run_id, out
@@ -268,6 +287,7 @@ class Estimator:
         hb = e.hb[np.isfinite(e.hb)]
         lo, hi = est - q95 * se, est + q95 * se
         return {"estimate": est, "lo": lo, "hi": hi, "lo90": est - q90 * se, "hi90": est + q90 * se,
+                "bootstrap_resamples_used": int(np.isfinite(e.tb).sum()), "bootstrap_resamples": int(len(e.tb)),
                 "se": se, "se_seed": se_seed, "se_T": se_t, "df": df, "p_one_sided": p, "n_seeds": len(e.ps),
                 "hier_lo": float(np.quantile(hb, 0.025)), "hier_hi": float(np.quantile(hb, 0.975)),
                 "delta_class": ("inflation survives" if lo > DELTA else "cleaning works" if hi < DELTA
@@ -323,8 +343,28 @@ def jaccard_table(runs: pd.DataFrame) -> list[dict]:
 
 
 # ------------------------------------------------------------------------------------------------ main
+def required_cells() -> dict[str, int]:
+    """Cells (and seed counts) that tiers 0-2 must have completed before ANY T-derived number is computed
+    (prereg v0.8 section 6: no interim looks)."""
+    req = {cell_name(0, 0.0, "none"): 10}
+    req |= {cell_name(3, r, lab): 10 for r in RATES for lab in PRIMARY_LABELS}
+    req |= {cell_name(4, r, "none"): 10 for r in DONOR_RATES}
+    req |= {cell_name(*c): 10 for c in H2_CELLS}
+    for d in BUDGET_SCORERS:
+        for r in BUDGET_RATES:
+            for m in BUDGET_MULTS:
+                req.setdefault(cell_name(3, r, f"{d}@budget{m:g}"), 5)
+    return req
+
+
+def missing_required(runs: pd.DataFrame) -> list[str]:
+    have = runs.groupby("cell")["seed"].apply(set).to_dict() if len(runs) else {}
+    return sorted(c for c, k in required_cells().items() if not set(range(k)) <= have.get(c, set()))
+
+
 def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_boot: int = 2000, seed: int = 20261108,
-            jobs: int = 1, T: pd.DataFrame | None = None, external: tuple | None = None) -> dict:
+            jobs: int = 1, T: pd.DataFrame | None = None, external: tuple | None = None,
+            allow_incomplete: bool = False) -> dict:
     from medimg_leakage.experiment import DATASETS, MIN_POS, frame_sha, targets
     from medimg_leakage.metrics import eligible_labels
 
@@ -339,43 +379,61 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
     if len(bad):
         raise SystemExit(f"{len(bad)} runs were evaluated on a different T")
     runs["cell"] = [cell_name(t, r, lab) for t, r, lab in zip(runs["leak_type"], runs["rate"], runs["label"])]
+    missing = missing_required(runs)
+    if missing and not allow_incomplete:
+        raise SystemExit(f"{len(missing)} required cells are incomplete (tiers 0-2); no analysis before they finish: "
+                         f"{missing[:5]}")
+    if missing and stage == "grid":
+        raise SystemExit("--allow-incomplete is not permitted for stage grid")
     Y = targets(T, dataset).astype(np.float32)
     cols = eligible_labels(Y, MIN_POS)
     W = group_weights(T["group_id"].to_numpy(), n_boot, seed)
     gid = T["group_id"].astype(str).to_numpy()
 
-    # masks: full T; per (type, rate, seed) the exposed subset; subgroups (primary cells only)
-    exposed = {}
-    for row in runs[runs["leak_type"] > 0].itertuples():
+    # masks: full T; per (type, rate, seed) the exposed and the unexposed subset; subgroups (primary cells)
+    exposed, unexposed = {}, {}
+    for row in runs[runs["leak_type"].isin([1, 2, 3])].itertuples():
         if row.label.startswith("random_removal@"):
             continue
         lg = set(json.loads((Path(row.run_dir) / "cleaning.json").read_text())["leak_groups"])
-        exposed[f"exp:t{row.leak_type}|r{row.rate:g}|s{row.seed}"] = np.isin(gid, list(lg))
+        m = np.isin(gid, list(lg))
+        exposed[f"exp:t{row.leak_type}|r{row.rate:g}|s{row.seed}"] = m
+        unexposed[f"unexp:t{row.leak_type}|r{row.rate:g}|s{row.seed}"] = ~m
+    # label set of a subset family is fixed per (type, rate): the labels that qualify in EVERY seed's subset
+    mask_cols = {}
+    for fam in (exposed, unexposed):
+        by_rate: dict = {}
+        for k, m in fam.items():
+            by_rate.setdefault(k.rsplit("|s", 1)[0], []).append((k, subset_cols(Y, cols, m)))
+        for items in by_rate.values():
+            common = sorted(set.intersection(*[set(c) for _, c in items]))
+            for k, _ in items:
+                mask_cols[k] = common
     subs = {}
     for col in DATASETS[dataset]["subgroups"]:
         if col in T:
             for val in sorted(T[col].astype(str).unique()):
                 subs[f"sub:{col}={val}"] = (T[col].astype(str) == val).to_numpy()
-    primary_labels = {"none", "hash_baseline", "selfclean", "random_removal@hash_baseline", "random_removal@selfclean"}
-    bank = {"full": np.ones(len(T), bool)} | exposed | subs
+    bank = {"full": np.ones(len(T), bool)} | exposed | unexposed | subs
     tasks = []
     for row in runs.itertuples():
-        masks = {"full": bank["full"]}
-        prim = row.leak_type in (0, 3) and row.label in primary_labels
+        masks = ["full"]
+        prim = (row.leak_type in (0, 3, 4) and row.label in PRIMARY_LABELS) or \
+            (row.leak_type, row.rate, row.label) in H2_CELLS
         if prim:
-            # only the exposed subsets this run is compared on: its own (rate, seed), or for the
-            # reference every rate at its seed
-            mine = (f"exp:t3|r{r:g}|s{row.seed}" for r in RATES) if row.leak_type == 0 else \
-                [f"exp:t3|r{row.rate:g}|s{row.seed}"]
-            masks |= {k: exposed[k] for k in mine if k in exposed} | subs
-        tasks.append((row.run_id, row.probs, list(masks), prim))
+            # only the subsets this run is compared on: its own (rate, seed), or for the reference and the
+            # donor control every rate at their seed
+            rates = RATES if row.leak_type in (0, 4) else [row.rate]
+            mine = [f"{fam}:t3|r{r:g}|s{row.seed}" for r in rates for fam in ("exp", "unexp")]
+            masks += [k for k in mine if k in bank] + list(subs)
+        tasks.append((row.run_id, row.probs, masks, prim))
     A = {}
     if jobs > 1:
-        with ProcessPoolExecutor(jobs, initializer=_init, initargs=(Y, cols, W, bank)) as ex:
+        with ProcessPoolExecutor(jobs, initializer=_init, initargs=(Y, cols, W, bank, mask_cols)) as ex:
             for rid, out in ex.map(_job, tasks, chunksize=1):
                 A[rid] = out
     else:
-        _init(Y, cols, W, bank)
+        _init(Y, cols, W, bank, mask_cols)
         for t in tasks:
             rid, out = _job(t)
             A[rid] = out
@@ -383,6 +441,7 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
     ref = cell_name(0, 0.0, "none")
     res: dict = {"dataset": dataset, "stage": stage, "n_boot": n_boot, "delta": DELTA, "split_hash": split_hash,
                  "test_T_hash": t_hash, "eligible_labels": [int(c) for c in cols],
+                 "subset_label_sets": {k: v for k, v in mask_cols.items() if k.startswith("exp:t3")},
                  "runs_used": sorted(runs["run_id"]), "cells": {}}
 
     def realised(cell):
@@ -392,6 +451,9 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
     def det_mean(cell, key):
         rec = [r.get("detector", {}).get(key, np.nan) for r in E.runs_of(cell)["record"]]
         return float(np.nanmean(rec)) if rec and np.isfinite(rec).any() else float("nan")
+
+    def has_seeds(cell, k):
+        return set(range(k)) <= set(E.runs_of(cell)["seed"])
 
     # every cell vs reference
     for cell in sorted(runs["cell"].unique()):
@@ -407,68 +469,90 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
                               "ap": det_mean(cell, "ap"), "flagged": det_mean(cell, "flagged"),
                               "clean_removed": det_mean(cell, "clean_removed")}
 
-    # null-result branch
+    # null-result branch: interpretive only (v0.8); it no longer removes tests from the Holm family
     res["null_branch"] = {}
     for t in (1, 2, 3):
         c = res["cells"].get(cell_name(t, 0.25, "none"))
         res["null_branch"][f"type{t}"] = (None if c is None else {"upper": c["vs_reference"]["hi"],
-                                          "no_material_inflation": c["vs_reference"]["hi"] < DELTA})
-    t3_excluded = bool(res["null_branch"].get("type3") and res["null_branch"]["type3"]["no_material_inflation"])
+                                          "no_material_inflation": bool(c["vs_reference"]["hi"] < DELTA)})
 
-    # H1: intersection-union over rates
-    h1 = {f"{r:g}": res["cells"].get(cell_name(3, r, "hash_baseline"), {}).get("vs_reference") for r in RATES}
-    complete = all(v is not None and len(res["cells"][cell_name(3, float(k), "hash_baseline")]["seeds"]) == 10
-                   for k, v in h1.items())
-    res["H1"] = {"per_rate": h1, "complete": complete, "excluded_by_null_branch": t3_excluded,
-                 "p_iut": max(v["p_one_sided"] for v in h1.values()) if complete else None}
-    # H2
-    d2 = E.diff(cell_name(3, 0.10, "selfclean"), cell_name(3, 0.10, "hash_baseline"))
-    if d2 is None:
-        res["H2"] = None
-    else:
-        res["H2"] = E.summary(d2, side="less")
-        res["H2"]["materially_less"] = bool(res["H2"]["hi"] < -DELTA)
-        res["H2"].pop("delta_class")
+    # H1: intersection-union over the confirmatory rates (10%, 25%); 1% and 5% descriptive
+    h1_cells = [cell_name(3, r, "hash_baseline") for r in H1_RATES]
+    complete = has_seeds(ref, 10) and all(has_seeds(c, 10) for c in h1_cells)
+    per = {f"{r:g}": res["cells"].get(c, {}).get("vs_reference") for r, c in zip(H1_RATES, h1_cells)}
+    res["H1"] = {"rates": H1_RATES, "per_rate": per, "complete": complete,
+                 "descriptive_rates": {f"{r:g}": res["cells"].get(cell_name(3, r, "hash_baseline"), {}).get("vs_reference")
+                                       for r in RATES if r not in H1_RATES},
+                 "p_iut": (max(v["p_one_sided"] for v in per.values()) if complete else None)}
 
-    # H3: operating curve, residual = a + b * retained fraction
-    oc = sorted(c for c in res["cells"] if "@budget" in c and c.startswith("t3|"))
-    if oc:
-        ests = [E.diff(c, ref) for c in oc]
-        x = np.array([res["cells"][c]["realised_rate"] * (1 - res["cells"][c]["recall"]) for c in oc])
-        X = np.c_[np.ones_like(x), x]
-        L = np.linalg.pinv(X)  # rows: intercept, slope as linear functionals of the cell estimates
-        slope, icpt = Est.linear(ests, L[1]), Est.linear(ests, L[0])
-        res["H3"] = {"cells": oc, "x_retained_fraction": x.tolist(), "slope": E.summary(slope),
-                     "intercept": E.summary(icpt), "excluded_by_null_branch": t3_excluded}
-        res["H3"]["p_one_sided"] = res["H3"]["slope"]["p_one_sided"]
-    # H3b (secondary): Spearman with recall vs AP across calibrated Type 3 cells, hierarchical bootstrap
-    cc = [cell_name(3, r, d) for d in CAL_DETECTORS for r in RATES if cell_name(3, r, d) in res["cells"]]
-    if len(cc) >= 4:
-        ests = [E.diff(c, ref) for c in cc]
-        pt = np.array([e.ps.mean() for e in ests])
-        Hb = np.stack([e.hb for e in ests])
-        rec = np.array([res["cells"][c]["recall"] for c in cc])
-        ap = np.array([res["cells"][c]["ap"] for c in cc])
-        d = np.array([spearman(rec, Hb[:, i]) - spearman(ap, Hb[:, i]) for i in range(Hb.shape[1])])
-        res["H3b"] = {"cells": cc, "rho_recall": spearman(rec, pt), "rho_ap": spearman(ap, pt),
-                      "diff_point": spearman(rec, pt) - spearman(ap, pt),
+    # H2: SelfClean@budget1 - hash@budget1, Type 3 at 10% (size-matched by construction)
+    a2, b2 = (cell_name(*c) for c in H2_CELLS)
+    d2 = E.diff(a2, b2) if has_seeds(a2, 10) and has_seeds(b2, 10) else None
+    res["H2"] = {"cells": [a2, b2], "complete": d2 is not None}
+    if d2 is not None:
+        sm = E.summary(d2, side="less")
+        sm.pop("delta_class")
+        res["H2"] |= sm | {"materially_less": bool(sm["hi"] < -DELTA),
+                           "recall": {c: res["cells"].get(c, {}).get("recall") for c in (a2, b2)}}
+    res["H2_calibrated_descriptive"] = None
+    dc = E.diff(cell_name(3, 0.10, "selfclean"), cell_name(3, 0.10, "hash_baseline"))
+    if dc is not None:
+        res["H2_calibrated_descriptive"] = E.summary(dc, side="less")
+
+    # H3: operating curve with rate x budget fixed effects; b identified from detector differences only
+    oc_all = [cell_name(3, r, f"{d}@budget{m:g}") for d in BUDGET_SCORERS for r in BUDGET_RATES for m in BUDGET_MULTS]
+    present = [c for c in oc_all if c in res["cells"] and has_seeds(c, 5)]
+    res["H3"] = {"cells_expected": len(oc_all), "cells_complete": len(present), "complete": len(present) == len(oc_all)}
+    if res["H3"]["complete"]:
+        ests = [E.diff(c, ref, seeds=list(range(5))) for c in oc_all]
+        x = np.array([res["cells"][c]["realised_rate"] * (1 - res["cells"][c]["recall"]) for c in oc_all])
+        strata = [c.split("|")[1] + "|" + c.rsplit("@budget", 1)[1] for c in oc_all]
+        levels = sorted(set(strata))
+        X = np.c_[x, np.stack([[s_ == lv for lv in levels] for s_ in strata]).astype(float)]
+        L = np.linalg.pinv(X)
+        spread = {lv: float(np.ptp([res["cells"][c]["recall"] for c, s_ in zip(oc_all, strata) if s_ == lv]))
+                  for lv in levels}
+        identifiable = sum(v >= H3_MIN_RECALL_SPREAD for v in spread.values()) >= len(levels) / 2
+        slope = E.summary(Est.linear(ests, L[0]))
+        res["H3"] |= {"x_retained_fraction": x.tolist(), "strata": levels, "recall_spread": spread,
+                      "identifiable": bool(identifiable), "slope": slope,
+                      "p_one_sided": slope["p_one_sided"] if identifiable else 1.0}
+        # sensitivity: pooled model without fixed effects (v0.7 form), not used for the decision
+        Lp = np.linalg.pinv(np.c_[np.ones_like(x), x])
+        res["H3"]["pooled_slope_sensitivity"] = E.summary(Est.linear(ests, Lp[1]))
+    # H3b (secondary): within-rate Spearman of residual with recall vs with AP, averaged over rates
+    by_rate = {r: [cell_name(3, r, d) for d in CAL_DETECTORS if cell_name(3, r, d) in res["cells"]] for r in RATES}
+    by_rate = {r: cs for r, cs in by_rate.items() if len(cs) >= 4}
+    if by_rate:
+        diffs, pts = [], []
+        for r, cs in by_rate.items():
+            ests = [E.diff(c, ref) for c in cs]
+            pt = np.array([e.ps.mean() for e in ests])
+            Hb = np.stack([e.hb for e in ests])
+            rec = np.array([res["cells"][c]["recall"] for c in cs])
+            ap = np.array([res["cells"][c]["ap"] for c in cs])
+            pts.append(spearman(rec, pt) - spearman(ap, pt))
+            diffs.append([spearman(rec, Hb[:, i]) - spearman(ap, Hb[:, i]) for i in range(Hb.shape[1])])
+        d = np.nanmean(np.array(diffs, float), axis=0)
+        res["H3b"] = {"rates": list(by_rate), "diff_point": float(np.nanmean(pts)),
                       "diff_lo": float(np.nanquantile(d, 0.025)), "diff_hi": float(np.nanquantile(d, 0.975)),
-                      "p_one_sided": float(max((d >= 0).mean(), 1 / (len(d) + 1)))}
+                      "p_one_sided": float(max(np.mean(d >= 0), 1 / (len(d) + 1)))}
 
     # negative controls (TOST)
-    res["controls"] = {"rate0": {}, "cleanlab_vs_random": {}}
+    res["controls"] = {"rate0": {}, "cleanlab_vs_random": {}, "donor_vs_reference": {}, "unexposed": {}}
     for d in CAL_DETECTORS:
         v = E.diff(cell_name(3, 0.0, d), ref)
         if v is not None:
             res["controls"]["rate0"][d] = E.tost(v)
-    for r in (0.10, 0.25):
-        for m in (0.5, 1.0, 2.0):
+    for r in BUDGET_RATES:
+        for m in BUDGET_MULTS:
             v = E.diff(cell_name(3, r, f"cleanlab@budget{m:g}"), cell_name(3, r, f"random@budget{m:g}"))
             if v is not None:
                 res["controls"]["cleanlab_vs_random"][f"r{r:g}|m{m:g}"] = E.tost(v)
 
-    # key secondary: exposed subset, size-adjusted residual, subgroups, calibration
-    res["exposed"], res["size_adjusted"], res["subgroups"], res["calibration"] = {}, {}, {}, {}
+    # key secondary: exposed / unexposed subsets, composition-adjusted, size-adjusted, subgroups, calibration
+    res["exposed"], res["size_adjusted"], res["subgroups"], res["calibration"], res["composition_adjusted"] = \
+        {}, {}, {}, {}, {}
     for r in RATES:
         for lab in ("none", "hash_baseline", "selfclean"):
             c = cell_name(3, r, lab)
@@ -477,7 +561,11 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
             v = E.diff(c, ref, mask=f"exp:t3|r{r:g}|s{{seed}}")
             if v is not None:
                 res["exposed"][c] = E.summary(v) | {"exposure_fraction": float(np.mean(
-                    [rr["exposure_fraction"] for rr in E.runs_of(c)["record"]]))}
+                    [rr["exposure_fraction"] for rr in E.runs_of(c)["record"]])),
+                    "labels_used": mask_cols.get(f"exp:t3|r{r:g}|s0", [])}
+            v = E.diff(c, ref, mask=f"unexp:t3|r{r:g}|s{{seed}}")
+            if v is not None:
+                res["controls"]["unexposed"][c] = E.tost(v)  # should be ~0: no leaked group in this subset
             for k in subs:
                 v = E.diff(c, ref, mask=k)
                 if v is not None:
@@ -490,9 +578,17 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
             v = E.diff(cell_name(3, r, lab), cell_name(3, r, f"random_removal@{lab}"))
             if v is not None:
                 res["size_adjusted"][cell_name(3, r, lab)] = E.summary(v)
+    for r in DONOR_RATES:
+        v = E.diff(cell_name(4, r, "none"), ref)
+        if v is not None:
+            res["controls"]["donor_vs_reference"][f"{r:g}"] = E.tost(v) | {"interval95": E.summary(v)}
+        for lab in ("none", "hash_baseline"):
+            v = E.diff(cell_name(3, r, lab), cell_name(4, r, "none"))
+            if v is not None:
+                res["composition_adjusted"][cell_name(3, r, lab)] = E.summary(v)
     res["jaccard"] = jaccard_table(runs)
 
-    # H5: external, uncleaned Type 3 vs reference (TOST)
+    # H5 (secondary): external, uncleaned Type 3 vs reference (TOST; failure to show equivalence = inconclusive)
     if external is not None:
         res["H5"] = external_h5(runs, external, dataset, n_boot, seed, E)
     return res
@@ -532,15 +628,16 @@ def external_h5(runs: pd.DataFrame, external: tuple, dataset: str, n_boot: int, 
 
 
 def combine_holm(results: list[dict]) -> dict:
+    """Holm over the six confirmatory tests (H1, H2, H3 x two datasets), always all six (v0.8). A test that is
+    not identifiable (H3) enters with p = 1. An incomplete test stops the analysis (see analyse)."""
     p = {}
     for r in results:
         ds = r["dataset"]
-        if r.get("H1") and r["H1"]["p_iut"] is not None and not r["H1"]["excluded_by_null_branch"]:
-            p[f"{ds}:H1"] = r["H1"]["p_iut"]
-        if r.get("H2"):
-            p[f"{ds}:H2"] = r["H2"]["p_one_sided"]
-        if r.get("H3") and not r["H3"]["excluded_by_null_branch"]:
-            p[f"{ds}:H3"] = r["H3"]["p_one_sided"]
+        for h, key in (("H1", "p_iut"), ("H2", "p_one_sided"), ("H3", "p_one_sided")):
+            v = (r.get(h) or {}).get(key)
+            if v is None:
+                raise SystemExit(f"{ds}:{h} is incomplete; the confirmatory family cannot be tested")
+            p[f"{ds}:{h}"] = float(v)
     adj = holm(p)
     return {"raw": p, "holm": adj, "supported": {k: v < ALPHA for k, v in adj.items()}, "alpha": ALPHA}
 
@@ -555,6 +652,7 @@ def main() -> None:
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--combine", nargs="*", help="results.json files of both datasets: write holm.json only")
+    ap.add_argument("--allow-incomplete", action="store_true", help="gridtest/smoke only")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -567,7 +665,8 @@ def main() -> None:
     name = DATASETS[a.dataset]["external"]
     idx = Path(a.cache_dir) / f"{name}_224_index.csv"
     external = (name, pd.read_csv(idx)) if idx.is_file() else None
-    res = analyse(Path(a.grid), Path(a.cache_dir), a.dataset, a.stage, a.n_boot, jobs=a.jobs, external=external)
+    res = analyse(Path(a.grid), Path(a.cache_dir), a.dataset, a.stage, a.n_boot, jobs=a.jobs, external=external,
+                  allow_incomplete=a.allow_incomplete)
     res["analysis_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     (out / "results.json").write_text(json.dumps(res, indent=2, default=float))
     rows = [{"cell": c, **{k: v for k, v in info["vs_reference"].items()}, "recall": info["recall"],
@@ -576,7 +675,7 @@ def main() -> None:
              "run_ids": " ".join(info["run_ids"])} for c, info in res["cells"].items()]
     pd.DataFrame(rows).to_csv(out / "cells.csv", index=False)
     print("ANALYSIS", a.dataset, len(res["cells"]), "cells;", "H1 p_iut", res["H1"]["p_iut"],
-          "H2 p", (res["H2"] or {}).get("p_one_sided"), "H3 p", (res.get("H3") or {}).get("p_one_sided"))
+          "H2 p", res["H2"].get("p_one_sided"), "H3 p", res["H3"].get("p_one_sided"))
 
 
 if __name__ == "__main__":

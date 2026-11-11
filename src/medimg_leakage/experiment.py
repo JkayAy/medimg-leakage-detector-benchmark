@@ -241,7 +241,8 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
     thr = (thresholds or {}).get(cond.detector)
     store = (score_stores or {}).get(cond.detector)
     train_set, rec = build_condition(cond, train, T, P, image_col, score_fn=sf, threshold=thr,
-                                     score_cache=store.d if store is not None else None, n_remove=n_remove)
+                                     score_cache=store.d if store is not None else None, n_remove=n_remove,
+                                     donor=pd.concat([parts["calib_T"], parts["calib_P"]], ignore_index=True))
     cleaning = {k: rec.pop(k) for k in ("flagged_keys", "leak_groups", "retained_leak_groups")}
     rec["n_leak_groups"], rec["n_retained_leak_groups"] = len(cleaning["leak_groups"]), len(cleaning["retained_leak_groups"])
     if store is not None:

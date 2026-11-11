@@ -30,7 +30,7 @@ def test_holm():
     assert adj["a"] == pytest.approx(0.03) and adj["c"] == pytest.approx(0.06) and adj["b"] == pytest.approx(0.06)
 
 
-def _grid(tmp: Path, n_groups=400, per=2, seeds=10):
+def _grid(tmp: Path, n_groups=400, per=2, seeds=10, recall_effect=True):
     rng = np.random.default_rng(1)
     n = n_groups * per
     T = pd.DataFrame({"image_id": [f"i{i}" for i in range(n)], "group_id": [f"g{i // per}" for i in range(n)],
@@ -62,6 +62,8 @@ def _grid(tmp: Path, n_groups=400, per=2, seeds=10):
         rows.append({"run_id": f"P3-20270101-{k:03d}", "dataset": "ham", "status": "success", "config": json.dumps(cfg),
                      "metrics_path": str(d / "metrics.json")})
 
+    recall_of = {"hash_baseline": 0.05, "phash_embedding": 0.1, "selfclean": 0.6, "fastdup": 0.3, "cleanvision": 0.05,
+                 "linker": 0.8, "cleanlab": 0.02, "random": 0.04}
     for s in range(seeds):
         add(0, 0.0, "none", s, 0.0, [])
         for r in an.RATES:
@@ -69,17 +71,23 @@ def _grid(tmp: Path, n_groups=400, per=2, seeds=10):
             add(3, r, "none", s, 3.0, lg)
             add(3, r, "hash_baseline", s, 3.0, lg)
             add(3, r, "selfclean", s, 0.0, lg, {"detector": {"recall": 1.0, "precision": 1.0, "ap": 0.9, "flagged": 1}})
+            for lab in ("random_removal@hash_baseline", "random_removal@selfclean"):
+                add(3, r, lab, s, 0.0, [])
+        for r in an.DONOR_RATES:
+            add(4, r, "none", s, 0.0, [])
+        for r in an.BUDGET_RATES:
+            lg = list(np.random.default_rng(s).choice(groups, int(r * len(groups)), replace=False))
+            for m in an.BUDGET_MULTS:
+                for d, rc in recall_of.items():
+                    if s >= 5 and (3, r, f"{d}@budget{m:g}") not in an.H2_CELLS:
+                        continue
+                    rr = min(1.0, rc * m)
+                    bump = 3.0 * (1 - rr) if recall_effect else 3.0 * (1 - 0.3 * m) * (r / 0.25)
+                    add(3, r, f"{d}@budget{m:g}", s, bump, lg,
+                        {"detector": {"recall": rr, "precision": 1.0, "ap": 0.5, "flagged": 1}})
         if s < 5:
             for d in an.CAL_DETECTORS:
                 add(3, 0.0, d, s, 0.0, [])
-            for r in (0.10, 0.25):
-                lg = list(np.random.default_rng(s).choice(groups, int(r * len(groups)), replace=False))
-                for m in (0.5, 1.0, 2.0):
-                    rec = min(m, 1.0)
-                    for d in ("selfclean", "random"):
-                        rr = rec if d == "selfclean" else 0.1 * m
-                        add(3, r, f"{d}@budget{m:g}", s, 3.0 * (1 - rr), lg,
-                            {"detector": {"recall": rr, "precision": 1.0, "ap": 0.5, "flagged": 1}})
     pd.DataFrame(rows).to_csv(logs / "run_log.csv", index=False)
     return T
 
@@ -90,9 +98,12 @@ def test_analysis_detects_known_inflation_and_equivalence(tmp_path, monkeypatch)
     T = _grid(tmp_path)
     res = an.analyse(tmp_path, tmp_path, "ham", n_boot=200, T=T, jobs=2)
     h1 = res["H1"]
-    assert h1["complete"] and h1["p_iut"] < 0.05
+    assert h1["complete"] and h1["p_iut"] < 0.05 and set(h1["per_rate"]) == {"0.1", "0.25"}
     assert all(v["estimate"] > 0 for v in h1["per_rate"].values())
-    assert res["H2"]["estimate"] < 0 and res["H2"]["p_one_sided"] < 0.05
+    assert res["H2"]["complete"] and res["H2"]["estimate"] < 0 and res["H2"]["p_one_sided"] < 0.05
+    assert res["H3"]["complete"] and res["H3"]["identifiable"]
+    assert all(v["equivalent"] for v in res["controls"]["donor_vs_reference"].values())
+    assert res["composition_adjusted"]["t3|r0.25|none"]["estimate"] > 0
     assert res["exposed"]["t3|r0.1|none"]["estimate"] > res["cells"]["t3|r0.1|none"]["vs_reference"]["estimate"]
     assert all(v["equivalent"] for v in res["controls"]["rate0"].values())
     assert "sub:sex=M" in res["subgroups"]["t3|r0.1|none"]
@@ -100,3 +111,18 @@ def test_analysis_detects_known_inflation_and_equivalence(tmp_path, monkeypatch)
     assert res["H3"]["slope"]["estimate"] > 0 and res["H3"]["p_one_sided"] < 0.05
     holm = an.combine_holm([res])
     assert set(holm["raw"]) == {"ham:H1", "ham:H2", "ham:H3"}
+
+
+def test_h3_null_when_only_rate_and_budget_matter(tmp_path, monkeypatch):
+    """Review-2 scenario: residual depends on rate and budget size only, not on detector recall."""
+    monkeypatch.setattr(an, "SUB_MIN_POS", 5)
+    T = _grid(tmp_path, recall_effect=False)
+    res = an.analyse(tmp_path, tmp_path, "ham", n_boot=200, T=T, jobs=2)
+    assert res["H3"]["pooled_slope_sensitivity"]["estimate"] > 0  # the v0.7 pooled model is fooled
+    assert res["H3"]["p_one_sided"] > 0.05                          # the fixed-effects model is not
+
+
+def test_refuses_incomplete_grid(tmp_path):
+    T = _grid(tmp_path, seeds=4)
+    with pytest.raises(SystemExit):
+        an.analyse(tmp_path, tmp_path, "ham", n_boot=50, T=T)
