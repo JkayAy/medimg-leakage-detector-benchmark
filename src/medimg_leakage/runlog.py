@@ -2,6 +2,9 @@
 
 Run IDs are P3-YYYYMMDD-NNN, NNN counting up within a UTC day in the given log. Every run, including
 failed and aborted ones, is appended to the log; nothing is silently dropped (protocol section 3).
+
+Several pods may log into the same directory on the network volume. An ID is claimed by creating its run
+directory (atomic mkdir), so two processes never get the same ID; CSV appends are made under a lock.
 """
 from __future__ import annotations
 
@@ -14,6 +17,8 @@ import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .volume_lock import locked
 
 FIELDS = ["run_id", "paper", "dataset", "manifest_hash", "split_hash", "git_commit", "config_hash", "config",
           "seed", "model", "hardware", "lockfile_hash", "started", "finished", "metrics_path", "status", "notes"]
@@ -60,17 +65,37 @@ def hardware() -> str:
 
 
 def next_run_id(log_csv: str | Path, now: datetime | None = None) -> str:
+    """Next free ID for the UTC day, counting IDs in the CSV log and run directories beside it."""
     day = (now or datetime.now(timezone.utc)).strftime("%Y%m%d")
     n = 0
     p = Path(log_csv)
+    pat = re.compile(rf"^P3-{day}-(\d{{3,}})$")
     if p.is_file():
-        pat = re.compile(rf"^P3-{day}-(\d{{3}})$")
         with p.open() as f:
             for row in csv.DictReader(f):
                 m = pat.match(row.get("run_id", ""))
                 if m:
                     n = max(n, int(m.group(1)))
+    if p.parent.is_dir():
+        for d in p.parent.iterdir():
+            m = pat.match(d.name)
+            if m and d.is_dir():
+                n = max(n, int(m.group(1)))
     return f"P3-{day}-{n + 1:03d}"
+
+
+def claim_run_dir(log_dir: Path, attempts: int = 1000) -> tuple[str, Path]:
+    """Allocate an ID by creating its directory; retries if another process got there first."""
+    log_dir.mkdir(parents=True, exist_ok=True)
+    for _ in range(attempts):
+        rid = next_run_id(log_dir / "run_log.csv")
+        d = log_dir / rid
+        try:
+            d.mkdir()
+            return rid, d
+        except FileExistsError:
+            continue
+    raise RuntimeError("could not allocate a run ID")
 
 
 class Run:
@@ -86,12 +111,12 @@ class Run:
             raise RuntimeError("working tree is not clean; commit before a logged run (protocol section 9)")
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.row = {k: "" for k in FIELDS}
-        self.row |= {"run_id": next_run_id(self.log_csv), "paper": "P3", "dataset": dataset,
+        self.row |= {"run_id": "", "paper": "P3", "dataset": dataset,
                      "manifest_hash": manifest_hash, "split_hash": split_hash, "git_commit": commit,
                      "config_hash": config_hash(config), "config": json.dumps(config, sort_keys=True, default=str),
                      "seed": seed, "model": model, "hardware": hardware(), "lockfile_hash": file_sha256(lockfile),
                      "status": "running"}
-        self.dir = self.log_dir / self.row["run_id"]
+        self.row["run_id"], self.dir = claim_run_dir(self.log_dir)
         self.metrics_path = self.dir / "metrics.json"
 
     @property
@@ -99,7 +124,6 @@ class Run:
         return self.row["run_id"]
 
     def __enter__(self) -> "Run":
-        self.dir.mkdir(parents=True, exist_ok=False)
         self.row["started"] = datetime.now(timezone.utc).isoformat()
         self._write_json()
         return self
@@ -116,12 +140,15 @@ class Run:
             self.row["status"] = "aborted" if exc_type is KeyboardInterrupt else "failed"
             self.row["notes"] = (self.row["notes"] + f" {exc_type.__name__}: {exc}").strip()[:500]
         self._write_json()
-        new = not self.log_csv.is_file()
-        with self.log_csv.open("a", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=FIELDS)
-            if new:
-                w.writeheader()
-            w.writerow(self.row)
+        with locked(self.log_csv):
+            new = not self.log_csv.is_file()
+            with self.log_csv.open("a", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=FIELDS)
+                if new:
+                    w.writeheader()
+                w.writerow(self.row)
+                f.flush()
+                os.fsync(f.fileno())
         return False  # never swallow the exception
 
     def _write_json(self) -> None:

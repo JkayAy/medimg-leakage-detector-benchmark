@@ -46,6 +46,8 @@ def main() -> None:
     ap.add_argument("--stage", default="grid", help="e.g. dryrun: recorded in the run notes and config")
     ap.add_argument("--smoke", action="store_true", help="tiny random-weight recipe for code tests; not reportable")
     ap.add_argument("--allow-dirty", action="store_true", help="smoke tests only; logged runs need a clean tree")
+    ap.add_argument("--calibrate-only", action="store_true",
+                    help="compute and save the detector's calibration-split threshold, then exit (grid setup)")
     a = ap.parse_args()
 
     import numpy as np
@@ -130,6 +132,9 @@ def main() -> None:
                              else calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"])
         if a.detector in ("hash_baseline", "cleanvision", "phash_embedding"):
             stores[label] = ScoreStore(work / "scores" / f"{a.detector}_T.json")
+    if a.calibrate_only:
+        print("P3CALIB", a.dataset, a.detector, json.dumps({k: float(v) for k, v in thresholds.items()}))
+        return
     recipe_note = f"stage={a.stage}; threshold_mode={a.threshold_mode}" + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
     res = run_condition(cond, df, cache, work, Path(a.out) / "logs", recipe, score_fns=score_fns,
                         thresholds=thresholds, score_stores=stores, n_boot=a.n_boot,

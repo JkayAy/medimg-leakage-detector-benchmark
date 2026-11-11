@@ -17,6 +17,7 @@ from .condition import Condition, build_condition, calibrate, row_key, training_
 from .data import NIH_LABELS
 from .metrics import auroc, brier, ece, group_bootstrap, macro_auroc, one_hot
 from .splits import apply_exclusions, check_split, reference_split
+from .volume_lock import atomic_write_text, locked
 
 EXCLUSIONS = Path(__file__).resolve().parents[2] / "registers" / "cross_split_exclusions.csv"
 
@@ -63,7 +64,8 @@ def get_split(df: pd.DataFrame, dataset: str, work: Path) -> tuple[dict[str, pd.
             if ex:
                 role = apply_exclusions(role, df[image_col], ex)
         work.mkdir(parents=True, exist_ok=True)
-        pd.DataFrame({image_col: df[image_col], "group_id": df["group_id"], "role": role}).to_csv(path, index=False)
+        atomic_write_text(path, pd.DataFrame({image_col: df[image_col], "group_id": df["group_id"],
+                                              "role": role}).to_csv(index=False))
     counts = check_split(df, role)
     (work / "split_counts.json").write_text(json.dumps(counts, indent=2))
     split_hash = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -80,10 +82,12 @@ class ScoreStore:
         self.d: dict[str, float] = json.loads(path.read_text()) if path.is_file() else {}
 
     def save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.d))
-        tmp.replace(self.path)
+        """Merge with whatever other processes saved meanwhile (scores are deterministic, so a key computed
+        twice has the same value), then write atomically."""
+        with locked(self.path):
+            if self.path.is_file():
+                self.d = json.loads(self.path.read_text()) | self.d
+            atomic_write_text(self.path, json.dumps(self.d))
 
 
 def live_score_fn(detector, cache, lookup: dict[str, tuple[int, str]], reference: pd.DataFrame):
@@ -185,7 +189,8 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
     if prior is None:
         new = pd.DataFrame([{"reuse_key": reuse_key, "training_set_hash": rec["training_set_hash"], "run_id": run.run_id,
                              "metrics_path": str(run.metrics_path)}])
-        new.to_csv(reuse_path, mode="a", header=not reuse_path.is_file(), index=False)
+        with locked(reuse_path):
+            new.to_csv(reuse_path, mode="a", header=not reuse_path.is_file(), index=False)
     return {"run_id": run.run_id, "metrics": metrics}
 
 
@@ -198,6 +203,5 @@ def calibrate_detector(name: str, df: pd.DataFrame, dataset: str, work: Path, sc
     parts, _ = get_split(df, dataset, work)
     res = calibrate(parts["train"], parts["calib_T"], parts["calib_P"], DATASETS[dataset]["image_col"],
                     score_fn_calib, seed=SPLIT_SEED, min_precision=min_precision)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(res | {"detector": name}, indent=2))
+    atomic_write_text(path, json.dumps(res | {"detector": name}, indent=2))
     return res
