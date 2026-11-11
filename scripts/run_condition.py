@@ -20,6 +20,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 EMBEDDING_DETECTORS = {"selfclean": "selfclean", "fastdup": "fastdup", "linker": "linker"}
 
+# Tool defaults for the default-threshold sensitivity analysis (prereg v0.6 section 5.3), read from the
+# released source on 11 Nov 2026 (see registers/detector_register.csv). Only tools with a documented cut-off
+# on the score we use are listed; the others are covered by the full threshold-range analysis.
+#   cleanvision 0.3.7: near duplicates = identical 8x8 pHash, exact = identical MD5; our score is 1.0 for an
+#     exact set, 0.9 for a near set, so the tool's own flagging is score >= 0.9.
+#   fastdup 2.54: ccthreshold default 0.96 groups "very similar images" into duplicate components.
+DEFAULT_THRESHOLDS = {"cleanvision": 0.9, "fastdup": 0.96}
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -32,6 +40,8 @@ def main() -> None:
     ap.add_argument("--detector", default="none")
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--threshold-mode", choices=["calibrated", "default"], default="calibrated",
+                    help="default = tool's documented cut-off (sensitivity analysis); calibrated = prereg rule")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--stage", default="grid", help="e.g. dryrun: recorded in the run notes and config")
     ap.add_argument("--smoke", action="store_true", help="tiny random-weight recipe for code tests; not reportable")
@@ -56,7 +66,10 @@ def main() -> None:
     cache = np.load(Path(a.cache_dir) / f"{a.dataset}_224.npy", mmap_mode="r")
     meta = json.loads((Path(a.cache_dir) / f"{a.dataset}_224_cache.json").read_text())
     parts, _ = get_split(df, a.dataset, work)
-    cond = Condition(a.dataset, a.leak_type, a.rate, a.detector, a.seed)
+    if a.threshold_mode == "default" and a.detector not in DEFAULT_THRESHOLDS:
+        raise SystemExit(f"{a.detector} has no documented default threshold; see DEFAULT_THRESHOLDS")
+    label = a.detector + ("@default" if a.threshold_mode == "default" else "")
+    cond = Condition(a.dataset, a.leak_type, a.rate, label, a.seed)
     recipe = Recipe(arch=cfg["arch"], multilabel=cfg["multilabel"], n_out=cfg["n_out"], workers=a.workers)
     if a.smoke:
         recipe = Recipe(arch="resnet18", multilabel=cfg["multilabel"], n_out=cfg["n_out"], pretrained=False,
@@ -112,11 +125,12 @@ def main() -> None:
         thresholds["cleanlab"] = float(np.sort(s)[::-1][budget - 1]) if budget > 0 else float("inf")
     elif a.detector != "none":
         fT, fC = fns_for(a.detector)
-        score_fns[a.detector] = fT
-        thresholds[a.detector] = calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"]
+        score_fns[label] = fT
+        thresholds[label] = (DEFAULT_THRESHOLDS[a.detector] if a.threshold_mode == "default"
+                             else calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"])
         if a.detector in ("hash_baseline", "cleanvision", "phash_embedding"):
-            stores[a.detector] = ScoreStore(work / "scores" / f"{a.detector}_T.json")
-    recipe_note = f"stage={a.stage}" + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
+            stores[label] = ScoreStore(work / "scores" / f"{a.detector}_T.json")
+    recipe_note = f"stage={a.stage}; threshold_mode={a.threshold_mode}" + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
     res = run_condition(cond, df, cache, work, Path(a.out) / "logs", recipe, score_fns=score_fns,
                         thresholds=thresholds, score_stores=stores, n_boot=a.n_boot,
                         manifest_hash=meta["manifest_hash"], repo=Path(__file__).resolve().parents[1],

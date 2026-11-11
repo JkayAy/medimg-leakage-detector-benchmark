@@ -40,6 +40,8 @@ def synth(tmp_path_factory):
 def test_one_condition_end_to_end_with_reuse(synth, monkeypatch):
     df, cache, tmp = synth
     monkeypatch.setenv("P3_COMMIT", "testcommit")
+    import medimg_leakage.experiment as ex
+    monkeypatch.setattr(ex, "EXCLUSIONS", tmp / "no_exclusions.csv")  # the real list names real NIH images
     work, logs = tmp / "nih", tmp / "runs"
     recipe = Recipe(arch="resnet18", multilabel=True, n_out=14, pretrained=False, batch_size=16,
                     max_epochs=1, patience=1, workers=0)

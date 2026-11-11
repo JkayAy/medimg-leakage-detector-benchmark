@@ -103,7 +103,7 @@ Dry-run runs are kept in the run log, excluded from all results, and listed in t
 **Primary comparisons (confirmatory):** H1 for the baseline at Type 3 across rates, H2 (SelfClean vs baseline) at the 10 per cent rate, Type 3, and H3 (residual inflation vs detector recall, Type 3). Everything else is labelled exploratory. **[DECIDED 8 Nov; six-test extension confirmed by author 8 Nov]** Multiple-comparison handling: Holm correction across the primary comparisons (H1, H2 and H3, for each of the two datasets: six tests). Intervals are reported unadjusted alongside.
 
 ## 7. Leakage checks before any training
-Run the protocol section 4 checklist on the reference split. Any pre-existing leakage in the source datasets is itself a confound: pre-existing near-duplicates between reference train and T are removed, with counts logged in the provenance log. The ID-masked ground truth does not cover leakage the IDs miss, which is stated as a limitation.
+Run the protocol section 4 checklist on the reference split. Any pre-existing leakage in the source datasets is itself a confound: pre-existing near-duplicates between reference train and T are removed, with counts logged in the provenance log. **[DECIDED 11 Nov, v0.6]** Rule: a training image is excluded if its 224 px pixel array is identical to, or its 64-bit pHash is at distance 0 from, an image of a different group in T or P (`scripts/check_cross_split_duplicates.py`; list in `registers/cross_split_exclusions.csv`). Result on the fixed split: 4 NIH training images excluded, none in HAM10000. Pairs at pHash distance 2–4 are kept, because 64-bit pHash often collides between different chest X-rays and dermoscopy images. The ID-masked ground truth does not cover leakage the IDs miss, which is stated as a limitation.
 
 ## 8. Reporting and deliverables
 TRIPOD+AI and CLAIM checklists (check current versions before citing). Model card per classifier family. Dataset licence and commercial-use record. Failure-mode list with detection method (seed for a hazard log). Containerised, reproducible pipeline. Data and code availability statement. Figures and tables are generated from run logs only, with run IDs in captions.
@@ -121,7 +121,8 @@ Two modalities and two source datasets. Ground truth depends on ID quality. Inje
 - [x] Compute estimate (v0.4 design: about USD 17–32 GPU, see `docs/compute_estimate.md`)
 - [x] Timing test and full dry run (10 Nov 2026; `docs/compute_estimate.md`, dry run 10; revised grid about 125–185 GPU h)
 - [x] Author decision on threshold transfer: one threshold per detector, per-condition achieved precision, default-threshold sensitivity (10 Nov 2026)
-- [ ] Record each tool's documented default threshold with source in the detector register
-- [ ] List the 4 NIH training images the hash baseline matched at score 1.0 to T images of other patients, check them, and record them in the provenance log
-- [ ] Power check: simulated or pilot-free estimate of seed and bootstrap noise relative to delta (no test-set tuning)
+- [x] Record each tool's documented default threshold with source in the detector register (11 Nov 2026: CleanVision 0.9 on our score, fastdup 0.96; SelfClean has none applicable; fastdup similarity = cosine is UNVERIFIED)
+- [x] Cross-split duplicate check on both splits; 4 NIH training images excluded (11 Nov 2026; provenance log)
+- [x] Power check: pilot-free simulation (11 Nov 2026; `docs/power_check.md`)
+- [ ] Author decision: 10 seeds for the 13 primary H1/H2 conditions per dataset (about USD 10–15 extra), or keep 5
 - [ ] Venue check for the one open-access payment (scope, indexing, fees, review time, preprint policy)

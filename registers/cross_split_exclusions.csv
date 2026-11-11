@@ -1,0 +1,5 @@
+dataset,train_image,train_group,matched_image,matched_group,matched_role,phash_dist,pixel_array_identical,source,date
+nih,00005403_024.png,5403,00005537_011.png,5537,test_T,0,yes,cross-split check on pod i81wq70oewz2cq (commit 3729c41); split ca0677de3a1f,2026-11-11
+nih,00005663_001.png,5663,00020085_005.png,20085,test_T,0,no,cross-split check on pod i81wq70oewz2cq (commit 3729c41); split ca0677de3a1f,2026-11-11
+nih,00007752_000.png,7752,00010601_003.png,10601,test_T,0,no,cross-split check on pod i81wq70oewz2cq (commit 3729c41); split ca0677de3a1f,2026-11-11
+nih,00008182_001.png,8182,00011504_008.png,11504,test_T,0,yes,cross-split check on pod i81wq70oewz2cq (commit 3729c41); split ca0677de3a1f,2026-11-11

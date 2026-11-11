@@ -112,3 +112,27 @@ def test_apply_perturbation_keeps_size_and_mode_and_changes_pixels(mode):
     out = apply_perturbation(img, spec)
     assert out.size == img.size and out.mode == img.mode
     assert np.abs(np.asarray(out, dtype=int) - arr).mean() > 1
+
+
+def test_apply_exclusions_moves_only_listed_training_images():
+    from medimg_leakage.splits import apply_exclusions
+
+    role = pd.Series(["train", "train", "test_T", "val"])
+    ids = pd.Series(["a", "b", "c", "d"])
+    out = apply_exclusions(role, ids, {"b"})
+    assert list(out) == ["train", "train_excluded", "test_T", "val"]
+    with pytest.raises(AssertionError):
+        apply_exclusions(role, ids, {"c"})          # not a training image
+    with pytest.raises(AssertionError):
+        apply_exclusions(role, ids, {"zz"})         # not in the index
+
+
+def test_check_split_accepts_excluded_training_images():
+    from medimg_leakage.splits import apply_exclusions
+
+    df = synth()
+    role = reference_split(df, seed=0, image_col="image_id")
+    first_train = df.loc[role == "train", "image_id"].iloc[0]
+    role = apply_exclusions(role, df["image_id"], {first_train})
+    counts = check_split(df, role)
+    assert counts["train_excluded"] == 1

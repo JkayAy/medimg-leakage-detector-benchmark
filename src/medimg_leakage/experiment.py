@@ -16,7 +16,9 @@ import pandas as pd
 from .condition import Condition, build_condition, calibrate, row_key, training_set_hash
 from .data import NIH_LABELS
 from .metrics import auroc, brier, ece, group_bootstrap, macro_auroc, one_hot
-from .splits import check_split, reference_split
+from .splits import apply_exclusions, check_split, reference_split
+
+EXCLUSIONS = Path(__file__).resolve().parents[2] / "registers" / "cross_split_exclusions.csv"
 
 SPLIT_SEED = 20261108
 DATASETS = {
@@ -47,8 +49,19 @@ def get_split(df: pd.DataFrame, dataset: str, work: Path) -> tuple[dict[str, pd.
     if path.is_file():
         role_df = pd.read_csv(path)
         role = df[image_col].map(dict(zip(role_df[image_col], role_df["role"])))
+        if EXCLUSIONS.is_file():  # a split saved before the exclusion list existed must not be reused
+            ex = pd.read_csv(EXCLUSIONS, dtype=str)
+            ex = set(ex.loc[ex["dataset"] == dataset, "train_image"])
+            stale = df[image_col].astype(str).isin(ex) & (role == "train")
+            if stale.any():
+                raise SystemExit(f"{path} predates registers/cross_split_exclusions.csv; use a fresh --out")
     else:
         role = reference_split(df, seed=SPLIT_SEED, image_col=image_col)
+        if EXCLUSIONS.is_file():
+            ex = pd.read_csv(EXCLUSIONS, dtype=str)
+            ex = set(ex.loc[ex["dataset"] == dataset, "train_image"])
+            if ex:
+                role = apply_exclusions(role, df[image_col], ex)
         work.mkdir(parents=True, exist_ok=True)
         pd.DataFrame({image_col: df[image_col], "group_id": df["group_id"], "role": role}).to_csv(path, index=False)
     counts = check_split(df, role)

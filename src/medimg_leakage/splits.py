@@ -11,6 +11,11 @@ Within test groups (and, separately, calib groups) images are divided into
   P  the pool of the same groups' other images, used only as the source of Type 3 leakage
 A group with a single image goes entirely to T. Every image appears in exactly one of
 train / val / calib_T / calib_P / test_T / test_P.
+
+Pre-existing cross-group duplicates (prereg section 7): a training image whose pixel array is identical to,
+or whose pHash is at distance 0 from, an image of a DIFFERENT group in test_T or test_P is given the role
+"train_excluded" and never used. The list is produced by scripts/check_cross_split_duplicates.py and kept
+in registers/cross_split_exclusions.csv; it uses image arrays only, never labels or predictions.
 """
 from __future__ import annotations
 
@@ -19,7 +24,7 @@ import math
 import numpy as np
 import pandas as pd
 
-ROLES = ("train", "val", "calib_T", "calib_P", "test_T", "test_P")
+ROLES = ("train", "val", "calib_T", "calib_P", "test_T", "test_P", "train_excluded")
 
 
 def assign_groups(groups: np.ndarray, fractions: dict[str, float], seed: int) -> dict:
@@ -77,10 +82,23 @@ def check_split(df: pd.DataFrame, role: pd.Series) -> dict:
     bad = set(role.unique()) - set(ROLES)
     if bad:
         raise AssertionError(f"unknown roles {bad}")
-    family = role.str.replace(r"_(T|P)$", "", regex=True)
+    family = role.str.replace(r"_(T|P|excluded)$", "", regex=True)
     per_group = family.groupby(df["group_id"]).nunique()
     if (per_group > 1).any():
         raise AssertionError(f"{int((per_group > 1).sum())} groups span more than one of train/val/calib/test")
     counts = {r: int((role == r).sum()) for r in ROLES}
     counts["groups"] = {f: int(df.loc[family == f, "group_id"].nunique()) for f in ("train", "val", "calib", "test")}
     return counts
+
+
+def apply_exclusions(role: pd.Series, image_ids: pd.Series, excluded: set[str]) -> pd.Series:
+    """Move listed training images to 'train_excluded'. Raises if a listed image is not in train."""
+    hit = image_ids.astype(str).isin(excluded)
+    bad = hit & (role != "train")
+    if bad.any():
+        raise AssertionError(f"{int(bad.sum())} excluded images are not in the training split")
+    if int(hit.sum()) != len(excluded):
+        raise AssertionError(f"{len(excluded) - int(hit.sum())} excluded images not found in the index")
+    out = role.copy()
+    out[hit] = "train_excluded"
+    return out
