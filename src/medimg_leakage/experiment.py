@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from .condition import Condition, build_condition, calibrate, row_key, training_set_hash
-from .data import NIH_LABELS
+from .data import CHEXPERT_TO_NIH, HAM_DX, NIH_LABELS, PAD_TO_HAM
 from .metrics import auroc, brier, ece, group_bootstrap, macro_auroc, one_hot
 from .splits import apply_exclusions, check_split, reference_split
 from .volume_lock import atomic_write_text, locked
@@ -24,9 +24,9 @@ EXCLUSIONS = Path(__file__).resolve().parents[2] / "registers" / "cross_split_ex
 SPLIT_SEED = 20261108
 DATASETS = {
     "nih": {"image_col": "Image Index", "arch": "densenet121", "multilabel": True, "labels": NIH_LABELS,
-            "n_out": len(NIH_LABELS), "age_col": "Patient Age"},
+            "n_out": len(NIH_LABELS), "age_col": "Patient Age", "external": "chexpert"},
     "ham": {"image_col": "image_id", "arch": "resnet50", "multilabel": False, "labels": [], "n_out": 7,
-            "age_col": "age"},
+            "age_col": "age", "external": "pad"},
 }
 AGE_BANDS = [0, 18, 40, 60, 80, 200]  # [0,18) [18,40) [40,60) [60,80) [80,+)
 
@@ -136,12 +136,61 @@ def evaluate(test: pd.DataFrame, probs: np.ndarray, dataset: str, n_boot: int = 
     return out
 
 
+def _nan_macro_auroc(Y: np.ndarray, S: np.ndarray, min_pos: int = 1) -> float:
+    vals = []
+    for j in range(Y.shape[1]):
+        m = ~np.isnan(Y[:, j])
+        y = Y[m, j]
+        if y.sum() >= min_pos and (1 - y).sum() >= 1:
+            vals.append(auroc(y, S[m, j]))
+    return float(np.mean(vals)) if vals else float("nan")
+
+
+def evaluate_external(frame: pd.DataFrame, probs: np.ndarray, dataset: str, n_boot: int = 2000,
+                      seed: int = 0) -> dict:
+    """External-set evaluation (inference only; prereg v0.6 section 4). Patient-level bootstrap.
+    nih -> CheXpert: the seven shared findings; uncertain labels ignored (U-Ignore), with U-Zeros and U-Ones
+    reported as sensitivity analyses. ham -> PAD-UFES-20: one-vs-rest AUROC on the five mapped HAM classes;
+    SCC excluded (primary) or mapped to akiec (sensitivity)."""
+    g = frame["group_id"].to_numpy()
+    out = {"n_images": int(len(frame)), "n_groups": int(frame["group_id"].nunique())}
+    if DATASETS[dataset]["multilabel"]:
+        labs = list(CHEXPERT_TO_NIH.values())
+        cols = [NIH_LABELS.index(lab) for lab in labs]
+        S = probs[:, cols]
+        Y = frame[labs].to_numpy(dtype=float)
+        unc = frame[[f"{lab}__uncertain" for lab in labs]].to_numpy(dtype=bool)
+        variants = {"u_ignore": Y, "u_zeros": np.where(unc, 0.0, Y), "u_ones": np.where(unc, 1.0, Y)}
+        for name, YY in variants.items():
+            out[name] = {"macro_auroc": group_bootstrap(_nan_macro_auroc, g, YY, S, n=n_boot, seed=seed)}
+        Yp = variants["u_ignore"]
+        out["per_label"] = {lab: {"auroc": _nan_macro_auroc(Yp[:, [j]], S[:, [j]]),
+                                  "n_positive": int(np.nansum(Yp[:, j])), "n_labelled": int((~np.isnan(Yp[:, j])).sum()),
+                                  "unreliable": bool(np.nansum(Yp[:, j]) < 50)} for j, lab in enumerate(labs)}
+    else:
+        classes = [HAM_DX.index(dx) for dx in PAD_TO_HAM.values()]
+        for name, col in (("primary", "label"), ("scc_as_akiec", "label_scc_as_akiec")):
+            lab = frame[col].to_numpy()
+            keep = lab >= 0
+            Y = np.full((len(frame), len(classes)), np.nan)
+            Y[keep] = (lab[keep, None] == np.array(classes)[None, :]).astype(float)
+            S = probs[:, classes]
+            out[name] = {"macro_auroc": group_bootstrap(_nan_macro_auroc, g, Y, S, n=n_boot, seed=seed),
+                         "n_images_used": int(keep.sum()),
+                         "per_class": {HAM_DX[c]: {"auroc": _nan_macro_auroc(Y[:, [k]], S[:, [k]]),
+                                                   "n_positive": int(np.nansum(Y[:, k])),
+                                                   "unreliable": bool(np.nansum(Y[:, k]) < 50)}
+                                       for k, c in enumerate(classes)}}
+    return out
+
+
 def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_dir: Path, recipe,
                   score_fns: dict | None = None, thresholds: dict | None = None,
                   score_stores: dict | None = None, n_boot: int = 2000,
                   manifest_hash: str = "", repo: str | Path = ".", require_clean: bool = True,
-                  reuse: bool = True, note: str = "", log=print) -> dict:
-    """Build, train, evaluate and log one condition. score_fns/thresholds map detector name -> callable/float."""
+                  reuse: bool = True, note: str = "", log=print, external: tuple | None = None) -> dict:
+    """Build, train, evaluate and log one condition. score_fns/thresholds map detector name -> callable/float.
+    external: (name, frame, cache) of the external evaluation set, predicted with the same checkpoint."""
     from .runlog import Run
     from .train import train_and_predict
 
@@ -158,7 +207,8 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
         store.save()
     from .runlog import config_hash
     reuse_key = hashlib.sha256((rec["training_set_hash"] + config_hash(recipe.as_dict()) + str(n_boot)
-                                + split_hash).encode()).hexdigest()
+                                + split_hash + (external[0] + frame_sha(external[1], ["image_id", "group_id"])
+                                                if external else "")).encode()).hexdigest()
     reuse_path = run_log_dir / "reuse_index.csv"
     prior = None
     if reuse and reuse_path.is_file():
@@ -176,14 +226,21 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
             metrics = json.loads(Path(prior["metrics_path"]).read_text()) | {"condition_record": rec,
                                                                             "reused_from": prior["run_id"]}
         else:
+            extra = {external[0]: (external[1], external[2])} if external else None
             out = train_and_predict(recipe, cond.seed, train_set, val, T, cache, cfg["labels"],
-                                    run.dir / "best.pt", log=log)
+                                    run.dir / "best.pt", log=log, extra=extra)
             np.save(run.dir / "test_probs.npy", out["test_probs"])
             metrics = {"condition_record": rec, "best_epoch": out["best_epoch"],
                        "best_val_macro_auroc": out["best_val_macro_auroc"], "history": out["history"],
                        "test": evaluate(T, out["test_probs"], cond.dataset, n_boot=n_boot),
                        "test_probs_path": str(run.dir / "test_probs.npy"),
                        "test_T_hash": frame_sha(T, [image_col, "group_id"])}
+            if external:
+                name, ext_frame, _ = external
+                np.save(run.dir / f"{name}_probs.npy", out["extra_probs"][name])
+                metrics["external"] = {name: evaluate_external(ext_frame, out["extra_probs"][name], cond.dataset,
+                                                               n_boot=n_boot),
+                                       "frame_hash": frame_sha(ext_frame, ["image_id", "group_id"])}
             (run.dir / "best.pt").unlink(missing_ok=True)  # checkpoints are not kept; predictions are
         run.write_metrics(metrics)
     if prior is None:

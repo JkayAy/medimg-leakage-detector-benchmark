@@ -117,8 +117,9 @@ def val_score(probs: np.ndarray, frame, label_cols, multilabel: bool, n_out: int
 
 
 def train_and_predict(r: Recipe, seed: int, train_df, val_df, test_df, cache, label_cols, ckpt_path,
-                      log=print) -> dict:
-    """Train with early stopping on validation, reload the best checkpoint, predict validation and T."""
+                      log=print, extra: dict | None = None) -> dict:
+    """Train with early stopping on validation, reload the best checkpoint, predict validation and T.
+    extra: {name: (frame, cache)} external sets, predicted with the same best checkpoint (inference only)."""
     import torch
     from torch.utils.data import DataLoader
 
@@ -158,6 +159,10 @@ def train_and_predict(r: Recipe, seed: int, train_df, val_df, test_df, cache, la
                 break
     model.load_state_dict(torch.load(ckpt_path, map_location=dev))
     test_dl = DataLoader(mk(test_df, False), shuffle=False, **dl_kw)
+    extra_probs = {}
+    for name, (frame, ext_cache) in (extra or {}).items():
+        ds = make_dataset(frame, ext_cache, label_cols, r.multilabel, False, r.hflip)
+        extra_probs[name] = predict(model, DataLoader(ds, shuffle=False, **dl_kw), r.multilabel, dev)
     return {"best_epoch": best_epoch, "best_val_macro_auroc": best, "history": history,
             "val_probs": predict(model, val_dl, r.multilabel, dev),
-            "test_probs": predict(model, test_dl, r.multilabel, dev), "device": dev}
+            "test_probs": predict(model, test_dl, r.multilabel, dev), "extra_probs": extra_probs, "device": dev}

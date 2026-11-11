@@ -135,11 +135,22 @@ def main() -> None:
     if a.calibrate_only:
         print("P3CALIB", a.dataset, a.detector, json.dumps({k: float(v) for k, v in thresholds.items()}))
         return
+    ext_name = cfg["external"]
+    ext_npy = Path(a.cache_dir) / f"{ext_name}_224.npy"
+    external = None
+    if ext_npy.is_file():
+        import pandas as pd
+        external = (ext_name, pd.read_csv(Path(a.cache_dir) / f"{ext_name}_224_index.csv"),
+                    np.load(ext_npy, mmap_mode="r"))
+    elif a.stage == "grid":
+        raise SystemExit(f"external evaluation set {ext_npy} is missing; grid runs require it (prereg section 4)")
+    else:
+        print(f"WARNING: no external set {ext_npy}; external evaluation skipped (stage={a.stage})")
     recipe_note = f"stage={a.stage}; threshold_mode={a.threshold_mode}" + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
     res = run_condition(cond, df, cache, work, Path(a.out) / "logs", recipe, score_fns=score_fns,
                         thresholds=thresholds, score_stores=stores, n_boot=a.n_boot,
                         manifest_hash=meta["manifest_hash"], repo=Path(__file__).resolve().parents[1],
-                        require_clean=not a.allow_dirty, note=recipe_note)
+                        require_clean=not a.allow_dirty, note=recipe_note, external=external)
     t = res["metrics"].get("test", {}).get("macro_auroc", {})
     print("P3RUN", res["run_id"], cond.key, json.dumps({"macro_auroc": t, "record": res["metrics"]["condition_record"]},
                                                        default=str)[:600])

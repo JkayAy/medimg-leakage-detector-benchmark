@@ -109,3 +109,89 @@ def build_cache(paths: list[str], size: int, out_path: str | Path, mode: str = "
             hashes[i] = h
     arr.flush()
     return hashes
+
+
+# ---------------------------------------------------------------------------------------------------------
+# External evaluation sets (prereg v0.6 section 4). Never trained on; inference only.
+# Label mappings below are PROPOSED (11 Nov 2026) and must be approved by the author and frozen with the
+# pre-registration before any grid run. Column names of the source CSVs are checked at load time.
+# ---------------------------------------------------------------------------------------------------------
+# CheXpert observation -> NIH label. The seven findings named in both label sets.
+CHEXPERT_TO_NIH = {"Atelectasis": "Atelectasis", "Cardiomegaly": "Cardiomegaly", "Consolidation": "Consolidation",
+                   "Edema": "Edema", "Pleural Effusion": "Effusion", "Pneumonia": "Pneumonia",
+                   "Pneumothorax": "Pneumothorax"}
+CHEXPERT_COLUMNS = {"Path", "Sex", "Age", "Frontal/Lateral"} | set(CHEXPERT_TO_NIH)
+# PAD-UFES-20 diagnostic -> HAM10000 dx. SCC has no HAM10000 class (HAM's akiec covers actinic keratosis and
+# intraepithelial carcinoma/Bowen's disease, not invasive SCC): excluded in the primary analysis and mapped
+# to akiec in a sensitivity analysis.
+PAD_TO_HAM = {"ACK": "akiec", "BCC": "bcc", "MEL": "mel", "NEV": "nv", "SEK": "bkl"}
+PAD_SCC_SENSITIVITY = {"SCC": "akiec"}
+PAD_COLUMNS = {"patient_id", "lesion_id", "img_id", "diagnostic", "age", "gender"}
+HAM_DX = ["akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"]  # = pd.Categorical(dx).codes order in ham_manifest
+
+
+def chexpert_manifest(csv_paths: list[str | Path], image_root: str | Path) -> pd.DataFrame:
+    """Frontal images from CheXpert's radiologist-labelled CSVs (valid.csv, test labels). NIH-named label
+    columns hold 1/0, NaN where CheXpert has no label; '<label>__uncertain' marks -1 (U-Ignore primary)."""
+    frames = []
+    for p in csv_paths:
+        f = pd.read_csv(p)
+        missing = CHEXPERT_COLUMNS - set(f.columns)
+        if missing:
+            raise ValueError(f"{p}: CheXpert CSV missing columns {sorted(missing)}")
+        f["source_csv"] = Path(p).name
+        frames.append(f)
+    df = pd.concat(frames, ignore_index=True)
+    df = df[df["Frontal/Lateral"].astype(str).str.lower() == "frontal"].reset_index(drop=True)
+    root = Path(image_root)
+
+    def resolve(rel: str) -> str:
+        rel_p = Path(rel)
+        for cand in (root / rel_p, root / Path(*rel_p.parts[1:])):
+            if cand.is_file():
+                return str(cand)
+        return ""
+
+    df["path"] = df["Path"].map(resolve)
+    n_missing = int((df["path"] == "").sum())
+    if n_missing:
+        raise FileNotFoundError(f"{n_missing} CheXpert frontal images not found under {image_root}")
+    df["group_id"] = df["Path"].str.extract(r"(patient\d+)", expand=False)
+    if df["group_id"].isna().any():
+        raise ValueError("could not parse a patient ID from every CheXpert path")
+    for cx, nih in CHEXPERT_TO_NIH.items():
+        v = pd.to_numeric(df[cx], errors="coerce")
+        df[f"{nih}__uncertain"] = (v == -1).astype(int)
+        df[nih] = v.where(v.isin([0, 1]))
+    for lab in NIH_LABELS:
+        if lab not in df:
+            df[lab] = np.nan
+    df["sex"] = df["Sex"].astype(str)
+    df["age"] = pd.to_numeric(df["Age"], errors="coerce")
+    df["image_id"] = df["Path"]
+    return df
+
+
+def pad_manifest(csv_path: str | Path, image_root: str | Path) -> pd.DataFrame:
+    """PAD-UFES-20 images with HAM10000 class codes: 'label' (primary; SCC = -1, excluded) and
+    'label_scc_as_akiec' (sensitivity)."""
+    df = pd.read_csv(csv_path)
+    missing = PAD_COLUMNS - set(df.columns)
+    if missing:
+        raise ValueError(f"PAD-UFES-20 metadata missing columns {sorted(missing)}; found {list(df.columns)}")
+    unknown = set(df["diagnostic"]) - set(PAD_TO_HAM) - set(PAD_SCC_SENSITIVITY)
+    if unknown:
+        raise ValueError(f"unmapped PAD-UFES-20 diagnoses {sorted(unknown)}")
+    paths = _index_images(Path(image_root), "*.png")
+    df["path"] = df["img_id"].map(lambda n: str(paths.get(n, "")))
+    n_missing = int((df["path"] == "").sum())
+    if n_missing:
+        raise FileNotFoundError(f"{n_missing} PAD-UFES-20 images not found under {image_root}")
+    code = {dx: i for i, dx in enumerate(HAM_DX)}
+    df["label"] = df["diagnostic"].map(lambda d: code[PAD_TO_HAM[d]] if d in PAD_TO_HAM else -1)
+    df["label_scc_as_akiec"] = df["diagnostic"].map(
+        lambda d: code[(PAD_TO_HAM | PAD_SCC_SENSITIVITY)[d]])
+    df["group_id"] = df["patient_id"].astype(str)
+    df["sex"] = df["gender"].astype(str)
+    df["image_id"] = df["img_id"]
+    return df

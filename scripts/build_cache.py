@@ -13,20 +13,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", choices=["nih", "ham"], required=True)
-    ap.add_argument("--csv", required=True)
+    ap.add_argument("--dataset", choices=["nih", "ham", "chexpert", "pad"], required=True)
+    ap.add_argument("--csv", required=True, help="metadata CSV; for chexpert a comma-separated list (valid, test)")
     ap.add_argument("--images", required=True)
     ap.add_argument("--size", type=int, default=224)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", required=True, help="directory for <dataset>_<size>.npy and index parquet/csv")
     a = ap.parse_args()
-    from medimg_leakage.data import build_cache, frame_hash, ham_manifest, nih_manifest
+    from medimg_leakage.data import (build_cache, chexpert_manifest, frame_hash, ham_manifest, nih_manifest,
+                                     pad_manifest)
 
-    df = nih_manifest(a.csv, a.images) if a.dataset == "nih" else ham_manifest(a.csv, a.images)
+    df = {"nih": lambda: nih_manifest(a.csv, a.images), "ham": lambda: ham_manifest(a.csv, a.images),
+          "chexpert": lambda: chexpert_manifest(a.csv.split(","), a.images),
+          "pad": lambda: pad_manifest(a.csv, a.images)}[a.dataset]()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     npy = out / f"{a.dataset}_{a.size}.npy"
     t0 = time.perf_counter()
-    df["source_sha256"] = build_cache(df["path"].tolist(), a.size, npy, "L" if a.dataset == "nih" else "RGB", a.workers)
+    df["source_sha256"] = build_cache(df["path"].tolist(), a.size, npy, "L" if a.dataset in ("nih", "chexpert") else "RGB", a.workers)
     secs = time.perf_counter() - t0
     df["cache_row"] = range(len(df))
     df.to_csv(out / f"{a.dataset}_{a.size}_index.csv", index=False)
