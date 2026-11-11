@@ -1,6 +1,9 @@
-"""Controlled leakage injection (prereg v0.5 section 5.2).
+"""Controlled leakage injection (prereg v0.7 section 5.2).
 
-A leaky training set is the reference training set plus k = round(rate * |T|) injected rows:
+A leaky training set is the reference training set with k = round(rate * |T|) of its rows REPLACED by k
+injected rows, so every leaky set has exactly the size of the reference set (v0.7: replacement design, so
+that training-set size is not confounded with leakage). The replaced reference rows are a seeded random
+draw, nested across rates like the injected rows, and are logged. Injected rows:
   type 1  exact duplicates of images in T
   type 2  perturbed copies of images in T (perturbation drawn per row from fixed ranges, logged)
   type 3  images from the pool P: different images of the same test patients / lesions
@@ -8,6 +11,9 @@ A leaky training set is the reference training set plus k = round(rate * |T|) in
 Draws are nested across rates within a seed: for a fixed (type, seed) the images injected at a lower
 rate are a prefix of those injected at a higher rate. This reduces between-rate noise and is stated in
 the methods. T is never modified.
+
+Type 3 is limited by the pool: if round(rate * |T|) exceeds |P|, all of P is injected and the realised
+rate (k / |T|) is logged and reported (HAM10000 at 25%: 400 of 402 requested). This is a fixed rule.
 
 Every injected row carries ground truth for detector scoring:
   is_leak = 1, leak_type, leak_target_group (the test group it leaks), leak_target_image (T image for
@@ -74,9 +80,16 @@ def _order(frame: pd.DataFrame, image_col: str, seed: int) -> pd.DataFrame:
     return f.iloc[np.random.default_rng(seed).permutation(len(f))].reset_index(drop=True)
 
 
+def n_realised(leak_type: int, rate: float, n_test: int, n_pool: int) -> int:
+    """Rows actually injected: rate * |T|, capped at |P| for type 3 (logged as the realised rate)."""
+    k = n_inject(rate, n_test)
+    return min(k, n_pool) if leak_type == 3 else k
+
+
 def inject(train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame, leak_type: int, rate: float,
            seed: int, image_col: str) -> pd.DataFrame:
-    """Return the leaky training set for (type, rate, seed). Reference rows keep is_leak = 0."""
+    """Return the leaky training set for (type, rate, seed): the reference set with k rows replaced by k
+    injected rows. Reference rows keep is_leak = 0."""
     if leak_type not in TYPES:
         raise ValueError(f"leak_type must be one of {TYPES}")
     if rate not in RATES:
@@ -84,17 +97,14 @@ def inject(train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame, leak
     base = train.copy()
     base["is_leak"], base["leak_type"] = 0, 0
     base["leak_target_group"], base["leak_target_image"], base["perturb"] = "", "", ""
-    k = n_inject(rate, len(test_T))
+    k = n_realised(leak_type, rate, len(test_T), len(test_P))
     if k == 0:
         return base.reset_index(drop=True)
+    if k > len(base):
+        raise ValueError(f"cannot replace {k} rows of a {len(base)}-row training set")
     # one ordering per (type, seed), so lower rates are prefixes of higher ones
     src_seed = seed * 10 + leak_type
-    if leak_type in (1, 2):
-        src = _order(test_T, image_col, src_seed)
-    else:
-        src = _order(test_P, image_col, src_seed)
-        if k > len(src):
-            raise ValueError(f"type 3 needs {k} pool images but P has {len(src)}; lower the rate or enlarge P")
+    src = _order(test_T if leak_type in (1, 2) else test_P, image_col, src_seed)
     inj = src.iloc[:k].copy()
     inj["is_leak"], inj["leak_type"] = 1, leak_type
     inj["leak_target_group"] = inj["group_id"].astype(str)
@@ -105,18 +115,27 @@ def inject(train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame, leak
         inj["perturb"] = [json.dumps(s, sort_keys=True) for s in specs]
     else:
         inj["perturb"] = ""
+    # replaced reference rows: nested across rates within (type, seed), independent of the injected draw
+    drop = set(_order(base, image_col, src_seed + 7)[image_col].iloc[:k])
+    kept = base[~base[image_col].isin(drop)]
     # injected rows keep their true (test) group_id: sharing a group with T is what makes them leakage
-    return pd.concat([base, inj], ignore_index=True)
+    return pd.concat([kept, inj], ignore_index=True)
+
+
+def replaced_rows(train: pd.DataFrame, leaky: pd.DataFrame, image_col: str) -> list[str]:
+    return sorted(set(train[image_col].astype(str)) - set(leaky.loc[leaky["is_leak"] == 0, image_col].astype(str)))
 
 
 def check_injection(leaky: pd.DataFrame, train: pd.DataFrame, test_T: pd.DataFrame, rate: float,
-                    leak_type: int, image_col: str) -> dict:
+                    leak_type: int, image_col: str, test_P: pd.DataFrame | None = None) -> dict:
     """Invariants for a leaky set. Raises on violation; returns counts for the run log."""
-    k = n_inject(rate, len(test_T))
+    k = n_realised(leak_type, rate, len(test_T), len(test_P) if test_P is not None else 10**12)
     if int(leaky["is_leak"].sum()) != k:
         raise AssertionError("wrong number of injected rows")
+    if len(leaky) != len(train):
+        raise AssertionError("leaky set size differs from the reference set (replacement design)")
     ref = leaky[leaky["is_leak"] == 0]
-    if len(ref) != len(train) or set(ref[image_col]) != set(train[image_col]):
+    if len(ref) != len(train) - k or not set(ref[image_col]) <= set(train[image_col]):
         raise AssertionError("reference training rows were altered")
     inj = leaky[leaky["is_leak"] == 1]
     test_groups = set(test_T["group_id"])
@@ -128,4 +147,6 @@ def check_injection(leaky: pd.DataFrame, train: pd.DataFrame, test_T: pd.DataFra
         raise AssertionError("type 1/2 injected an image that is not in T")
     if set(train["group_id"]) & test_groups:
         raise AssertionError("reference training set already shares groups with test")
-    return {"injected": k, "train_rows": int(len(leaky)), "leak_groups": int(inj["group_id"].nunique())}
+    return {"injected": k, "requested": n_inject(rate, len(test_T)), "realised_rate": k / len(test_T),
+            "train_rows": int(len(leaky)), "leak_groups": int(inj["group_id"].nunique()),
+            "exposure_fraction": inj["group_id"].nunique() / test_T["group_id"].nunique()}

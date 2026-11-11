@@ -24,7 +24,7 @@ def main() -> None:
     ap.add_argument("--work", required=True)
     ap.add_argument("--items", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--epochs", type=int, default=10, help="maximum; epoch chosen on validation pairs")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     from medimg_leakage.detectors.linker import LinkerConfig, linker_embedder, train_linker, training_groups
@@ -37,7 +37,7 @@ def main() -> None:
     groups = training_groups(parts["train"])
     cfg = LinkerConfig(epochs=a.epochs, seed=a.seed)
     t0 = time.perf_counter()
-    model, hist = train_linker(groups, cache, cfg)
+    model, hist = train_linker(groups, cache, cfg, val_groups=training_groups(parts["val"]))
     t_fit = time.perf_counter() - t0
     items = pd.read_csv(a.items, keep_default_na=False)
     embed = linker_embedder(model)

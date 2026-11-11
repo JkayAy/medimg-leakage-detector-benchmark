@@ -91,7 +91,9 @@ def command(t, a) -> list[str]:
             "--cache-dir", a.cache_dir, "--out", a.out, "--leak-type", str(int(t.leak_type)),
             "--rate", f"{float(t.rate):g}", "--detector", t.detector, "--seed", str(int(t.seed)),
             "--threshold-mode", t.threshold_mode, "--stage", a.stage, "--workers", str(a.workers),
-            "--n-boot", str(a.n_boot)] + (["--smoke", "--allow-dirty"] if a.smoke else [])
+            "--n-boot", str(a.n_boot)] + (["--smoke", "--allow-dirty"] if a.smoke else []) \
+        + ([f"--budget-mult={float(t.budget_mult):g}"] if t.threshold_mode == "budget" else []) \
+        + ([f"--matched={t.matched}"] if t.detector == "random_removal" else [])
 
 
 def main() -> None:
@@ -114,7 +116,7 @@ def main() -> None:
         raise SystemExit("--smoke is for gridtest only")
     if a.stage == "grid" and not (REPO / "docs" / "prereg" / "FROZEN.md").is_file():
         raise SystemExit("refusing --stage grid: docs/prereg/FROZEN.md is not in this commit (prereg not frozen)")
-    plan = pd.read_csv(a.plan)
+    plan = pd.read_csv(a.plan, keep_default_na=False, na_values={"budget_mult": [""]})
     plan = plan[plan["tier"].isin([int(x) for x in a.tiers.split(",")])]
     ds = plan["dataset"].iloc[0]
     setup = Path(a.out) / ds / "SETUP_DONE"

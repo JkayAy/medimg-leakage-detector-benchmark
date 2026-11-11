@@ -1,8 +1,15 @@
-"""One experimental condition, end to end, apart from model training (prereg v0.5 sections 5.2-5.4).
+"""One experimental condition, end to end, apart from model training (prereg v0.7 sections 5.2-5.4).
 
-  leaky train set  = inject(reference train, T, P, type, rate, seed)
+  leaky train set  = inject(reference train, T, P, type, rate, seed)   (replacement design, constant size)
   scores           = detector score of every leaky-train row against T (cached by image and perturbation)
-  cleaned set      = rows with score < threshold (threshold fixed on the calibration split only)
+  cleaned set      = depends on the detector label (cleaning mode):
+      "<det>"                 calibrated threshold: rows with score < threshold (fixed on the calibration split)
+      "<det>@default"         the tool's documented default threshold (sensitivity analysis)
+      "<det>@budget<m>"       operating-curve arm: remove the top round(m * k) rows by score, k = rows injected;
+                              ties broken by a seeded random order
+      "random@budget<m>"      chance line of the operating curve: remove round(m * k) rows at random
+      "random_removal@<det>"  size control: the REFERENCE set (no leakage) minus n random rows, n = rows the
+                              detector <det> flagged in the matched leaky condition (same type, rate, seed)
   detector metrics = precision, recall, AP of the flags against the injected ground truth
 
 The training-set hash identifies byte-identical cleaned sets so a run can be reused, not repeated
@@ -77,7 +84,9 @@ def calibrate(train: pd.DataFrame, calib_T: pd.DataFrame, calib_P: pd.DataFrame,
     """
     parts = [inject(train, calib_T, calib_P, t, rate, seed, image_col) for t in (1, 2, 3)]
     pos = pd.concat([p[p["is_leak"] == 1] for p in parts], ignore_index=True)
-    neg = parts[0][parts[0]["is_leak"] == 0]
+    neg = parts[0].iloc[:0]  # schema
+    neg = pd.concat([neg, train.assign(is_leak=0, leak_type=0, leak_target_group="", leak_target_image="",
+                                       perturb="")], ignore_index=True)  # every reference row is a negative
     q = pd.concat([neg, pos], ignore_index=True)
     scores = score_rows(q, image_col, score_fn_calib, {})
     res = choose_threshold(scores, q["is_leak"].to_numpy(), min_precision)
@@ -86,25 +95,81 @@ def calibrate(train: pd.DataFrame, calib_T: pd.DataFrame, calib_P: pd.DataFrame,
     return res
 
 
+def cleaning_mode(detector: str) -> tuple[str, str, float | None]:
+    """(mode, base detector, budget multiple) parsed from a detector label."""
+    if detector == "none":
+        return "none", "none", None
+    if detector.startswith("random_removal@"):
+        return "random_removal", detector.split("@", 1)[1], None
+    if "@budget" in detector:
+        base, m = detector.split("@budget")
+        return "budget", base, float(m)
+    if detector.endswith("@default"):
+        return "default", detector[: -len("@default")], None
+    return "calibrated", detector, None
+
+
+def _rng(cond: Condition, salt: int) -> np.random.Generator:
+    return np.random.default_rng([cond.seed, cond.leak_type, int(round(cond.rate * 1000)), salt])
+
+
 def build_condition(cond: Condition, train: pd.DataFrame, test_T: pd.DataFrame, test_P: pd.DataFrame,
                     image_col: str, score_fn=None, score_cache: dict | None = None,
-                    threshold: float | None = None) -> tuple[pd.DataFrame, dict]:
-    """Return (training frame for the classifier, record for the log)."""
-    if cond.leak_type == 0:
+                    threshold: float | None = None, n_remove: int | None = None) -> tuple[pd.DataFrame, dict]:
+    """Return (training frame for the classifier, record for the log). n_remove is the matched detector's
+    flagged count, needed only for random_removal@<det>."""
+    mode, base, mult = cleaning_mode(cond.detector)
+    if cond.leak_type == 0 or mode == "random_removal":
         leaky = inject(train, test_T, test_P, 1, 0.0, cond.seed, image_col)
     else:
         leaky = inject(train, test_T, test_P, cond.leak_type, cond.rate, cond.seed, image_col)
-    rec = {"condition": cond.key, "leaky_rows": int(len(leaky)), "injected": int(leaky["is_leak"].sum())}
-    if cond.detector == "none":
-        out = leaky
+    k = int(leaky["is_leak"].sum())
+    inj = leaky[leaky["is_leak"] == 1]
+    rec = {"condition": cond.key, "mode": mode, "leaky_rows": int(len(leaky)), "injected": k,
+           "realised_rate": k / len(test_T),
+           "exposure_fraction": inj["group_id"].nunique() / max(test_T["group_id"].nunique(), 1),
+           "leak_groups": sorted(inj["group_id"].astype(str).unique())}
+    flag = np.zeros(len(leaky), bool)
+    if mode == "none":
+        pass
+    elif mode == "random_removal":
+        if n_remove is None:
+            raise ValueError("random_removal needs the matched detector's flagged count")
+        rec["matched_detector"], rec["matched_flagged"] = base, int(n_remove)
+        flag[_rng(cond, 11).choice(len(leaky), size=min(int(n_remove), len(leaky)), replace=False)] = True
+    elif mode == "budget" and base == "random":
+        n = int(mult * k + 0.5)
+        flag[_rng(cond, 13).choice(len(leaky), size=min(n, len(leaky)), replace=False)] = True
+        rec["budget"] = {"multiple_of_k": mult, "n_remove": n}
+        rec["detector"] = detector_metrics(flag.astype(float), leaky["is_leak"].to_numpy(), 0.5)
     else:
-        if score_fn is None or threshold is None:
-            raise ValueError("a cleaned condition needs a detector score function and a calibrated threshold")
+        if score_fn is None:
+            raise ValueError("a cleaned condition needs a detector score function")
         scores = score_rows(leaky, image_col, score_fn, score_cache if score_cache is not None else {})
-        rec["detector"] = detector_metrics(scores, leaky["is_leak"].to_numpy(), threshold)
-        out = leaky[scores < threshold]
-    out = out.reset_index(drop=True)
+        if mode == "budget":
+            n = min(int(mult * k + 0.5), len(leaky))
+            tie = _rng(cond, 17).random(len(leaky))
+            order = np.lexsort((tie, -scores))  # score descending, seeded random order within ties
+            flag[order[:n]] = True
+            thr = float(scores[order[n - 1]]) if n else float("inf")
+            rec["budget"] = {"multiple_of_k": mult, "n_remove": n, "score_at_cut": thr,
+                             "ties_at_cut": int((scores == thr).sum()) if n else 0}
+            rec["detector"] = detector_metrics(scores, leaky["is_leak"].to_numpy(), thr) | {
+                "flagged": n, "true_leaks_removed": int((flag & (leaky["is_leak"] == 1).to_numpy()).sum())}
+            rec["detector"]["clean_removed"] = n - rec["detector"]["true_leaks_removed"]
+            tp = rec["detector"]["true_leaks_removed"]
+            rec["detector"]["precision"] = tp / n if n else float("nan")
+            rec["detector"]["recall"] = tp / k if k else float("nan")
+        else:
+            if threshold is None:
+                raise ValueError("a thresholded condition needs a calibrated or default threshold")
+            flag = scores >= threshold
+            rec["detector"] = detector_metrics(scores, leaky["is_leak"].to_numpy(), threshold)
+    keys = [row_key(i, p) for i, p in zip(leaky[image_col], leaky["perturb"].fillna(""))]
+    rec["flagged_keys"] = sorted(k_ for k_, f in zip(keys, flag) if f)
+    out = leaky[~flag].reset_index(drop=True)
     rec["train_rows"] = int(len(out))
     rec["residual_leaks"] = int(out["is_leak"].sum())
+    rec["retained_leak_groups"] = sorted(out.loc[out["is_leak"] == 1, "group_id"].astype(str).unique())
     rec["training_set_hash"] = training_set_hash(out, image_col, cond.seed)
     return out, rec

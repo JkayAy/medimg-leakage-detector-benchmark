@@ -1,5 +1,6 @@
 """End-to-end smoke test of one-condition runs on a synthetic NIH-like dataset (CPU, random weights)."""
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -42,6 +43,8 @@ def test_one_condition_end_to_end_with_reuse(synth, monkeypatch):
     monkeypatch.setenv("P3_COMMIT", "testcommit")
     import medimg_leakage.experiment as ex
     monkeypatch.setattr(ex, "EXCLUSIONS", tmp / "no_exclusions.csv")  # the real list names real NIH images
+    monkeypatch.setattr(ex, "MIN_POS", 2)  # synthetic T is tiny; the real rule is 50 positives
+    monkeypatch.setattr(ex, "SUB_MIN_POS", 1)
     work, logs = tmp / "nih", tmp / "runs"
     recipe = Recipe(arch="resnet18", multilabel=True, n_out=14, pretrained=False, batch_size=16,
                     max_epochs=1, patience=1, workers=0)
@@ -71,3 +74,5 @@ def test_one_condition_end_to_end_with_reuse(synth, monkeypatch):
     rows = list(csv.DictReader((logs / "run_log.csv").open()))
     assert [r["status"] for r in rows] == ["success"] * 4 and len({r["run_id"] for r in rows}) == 4
     assert (work / "scores" / "hash_baseline_T.json").is_file()
+    cl = json.loads((Path(leak["metrics"]["test_probs_path"]).parent / "cleaning.json").read_text())
+    assert len(cl["leak_groups"]) == leak["metrics"]["condition_record"]["n_leak_groups"] > 0

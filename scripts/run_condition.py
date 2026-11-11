@@ -1,4 +1,4 @@
-"""Run and log one Paper 3 condition (prereg v0.5). Example:
+"""Run and log one Paper 3 condition (prereg v0.7). Example:
 
   python scripts/run_condition.py --dataset nih --cache-dir /workspace/p3/cache --out /workspace/p3/runs \
       --leak-type 3 --rate 0.10 --detector hash_baseline --seed 0
@@ -6,8 +6,11 @@
 Detectors: none | hash_baseline | cleanvision | phash_embedding | selfclean | fastdup | linker | cleanlab.
 Embedding detectors read <emb-dir>/<name>/{items.csv,emb.npy} (selfclean, fastdup, linker, imagenet), made
 by prepare_items.py plus the matching *_embed.py script. phash_embedding = max(pHash, ImageNet cosine).
-cleanlab is the negative control: it removes the same number of images the hash baseline removes in the
-same condition (removal budget), ranked by label-issue score.
+Cleaning modes (--threshold-mode): calibrated (prereg rule), default (tool default; sensitivity), budget
+(operating-curve arm: remove the top --budget-mult x k rows by score, k = rows injected). Budget-only
+scorers: random (chance line) and cleanlab (negative control: label-issue score, no train-test pairing).
+Size control: --detector random_removal --matched <det> trains on the reference set minus as many random
+rows as <det> flagged in the matched leaky condition (same type, rate, seed).
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ EMBEDDING_DETECTORS = {"selfclean": "selfclean", "fastdup": "fastdup", "linker":
 #     exact set, 0.9 for a near set, so the tool's own flagging is score >= 0.9.
 #   fastdup 2.54: ccthreshold default 0.96 groups "very similar images" into duplicate components.
 DEFAULT_THRESHOLDS = {"cleanvision": 0.9, "fastdup": 0.96}
+STORED = ("hash_baseline", "cleanvision", "phash_embedding")  # live-scored detectors with a persistent score cache
 
 
 def main() -> None:
@@ -40,8 +44,11 @@ def main() -> None:
     ap.add_argument("--detector", default="none")
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--n-boot", type=int, default=2000)
-    ap.add_argument("--threshold-mode", choices=["calibrated", "default"], default="calibrated",
-                    help="default = tool's documented cut-off (sensitivity analysis); calibrated = prereg rule")
+    ap.add_argument("--threshold-mode", choices=["calibrated", "default", "budget"], default="calibrated",
+                    help="default = tool's documented cut-off (sensitivity analysis); calibrated = prereg rule; "
+                         "budget = remove top budget-mult x k rows (operating-curve arm)")
+    ap.add_argument("--budget-mult", type=float, help="budget mode: removal budget as a multiple of k")
+    ap.add_argument("--matched", help="random_removal: the detector whose flagged count is matched")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--stage", default="grid", help="e.g. dryrun: recorded in the run notes and config")
     ap.add_argument("--smoke", action="store_true", help="tiny random-weight recipe for code tests; not reportable")
@@ -70,7 +77,18 @@ def main() -> None:
     parts, _ = get_split(df, a.dataset, work)
     if a.threshold_mode == "default" and a.detector not in DEFAULT_THRESHOLDS:
         raise SystemExit(f"{a.detector} has no documented default threshold; see DEFAULT_THRESHOLDS")
-    label = a.detector + ("@default" if a.threshold_mode == "default" else "")
+    if a.detector in ("random", "cleanlab") and a.threshold_mode != "budget":
+        raise SystemExit(f"{a.detector} has no threshold; use --threshold-mode budget")
+    if (a.threshold_mode == "budget") != (a.budget_mult is not None):
+        raise SystemExit("--budget-mult goes with --threshold-mode budget, and only with it")
+    if (a.detector == "random_removal") != bool(a.matched):
+        raise SystemExit("--matched goes with --detector random_removal, and only with it")
+    if a.detector == "random_removal":
+        label = f"random_removal@{a.matched}"
+    elif a.threshold_mode == "budget":
+        label = f"{a.detector}@budget{a.budget_mult:g}"
+    else:
+        label = a.detector + ("@default" if a.threshold_mode == "default" else "")
     cond = Condition(a.dataset, a.leak_type, a.rate, label, a.seed)
     recipe = Recipe(arch=cfg["arch"], multilabel=cfg["multilabel"], n_out=cfg["n_out"], workers=a.workers)
     if a.smoke:
@@ -99,20 +117,24 @@ def main() -> None:
         return (lambda k: np.maximum(fT(k), hT(k))), (lambda k: np.maximum(fC(k), hC(k)))
 
     score_fns, thresholds, stores = {}, {}, {}
-    if a.detector == "cleanlab":
-        # removal budget = images the hash baseline removes in this condition
-        hT, hC = fns_for("hash_baseline")
-        h_thr = calibrate_detector("hash_baseline", df, a.dataset, work, hC)["threshold"]
-        hstore = ScoreStore(work / "scores" / "hash_baseline_T.json")
-        _, hrec = build_condition(Condition(a.dataset, a.leak_type, a.rate, "hash_baseline", a.seed), tr, T, P,
-                                  image_col, score_fn=hT, threshold=h_thr, score_cache=hstore.d)
-        hstore.save()
-        budget = hrec.get("detector", {}).get("flagged", 0)
+    n_remove = None
+    if a.detector == "random_removal":
+        # n = rows the matched detector flags (calibrated threshold) in the matched leaky condition
+        mT, mC = fns_for(a.matched)
+        m_thr = calibrate_detector(a.matched, df, a.dataset, work, mC)["threshold"]
+        mstore = ScoreStore(work / "scores" / f"{a.matched}_T.json") if a.matched in STORED else None
+        _, mrec = build_condition(Condition(a.dataset, a.leak_type, a.rate, a.matched, a.seed), tr, T, P,
+                                  image_col, score_fn=mT, threshold=m_thr,
+                                  score_cache=mstore.d if mstore is not None else None)
+        if mstore is not None:
+            mstore.save()
+        n_remove = mrec["detector"]["flagged"]
+    elif a.detector == "cleanlab":
+        from medimg_leakage.condition import row_key
         from medimg_leakage.detectors.cleanlab_control import CleanlabControl
         from medimg_leakage.detectors.embedding import torchvision_embedder
         from medimg_leakage.train import load_image
         Y = leaky[cfg["labels"]].to_numpy() if cfg["multilabel"] else leaky["label"].to_numpy()
-        from medimg_leakage.condition import row_key
         cl = CleanlabControl(torchvision_embedder("resnet50"), seed=a.seed)
         inet = emb_dir / "imagenet"
         if (inet / "emb.npy").is_file():  # same ImageNet ResNet-50 features, computed once per dataset
@@ -122,17 +144,20 @@ def main() -> None:
         else:
             arrs = [load_image(cache, int(r), p) for r, p in zip(leaky["cache_row"], leaky["perturb"].fillna(""))]
             s = cl.score_labels(arrs, Y, cfg["multilabel"])
-        smap = {row_key(i, p): v for i, p, v in zip(leaky[image_col], leaky["perturb"].fillna(""), s)}
-        score_fns["cleanlab"] = lambda keys: [smap[k] for k in keys]
-        thresholds["cleanlab"] = float(np.sort(s)[::-1][budget - 1]) if budget > 0 else float("inf")
-    elif a.detector != "none":
+        smap = {row_key(i, p): float(v) for i, p, v in zip(leaky[image_col], leaky["perturb"].fillna(""), s)}
+        score_fns[label] = lambda keys: [smap[k] for k in keys]
+    elif a.detector not in ("none", "random"):
         fT, fC = fns_for(a.detector)
         score_fns[label] = fT
-        thresholds[label] = (DEFAULT_THRESHOLDS[a.detector] if a.threshold_mode == "default"
-                             else calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"])
-        if a.detector in ("hash_baseline", "cleanvision", "phash_embedding"):
+        if a.threshold_mode == "default":
+            thresholds[label] = DEFAULT_THRESHOLDS[a.detector]
+        elif a.threshold_mode == "calibrated" or a.calibrate_only:
+            thresholds[label] = calibrate_detector(a.detector, df, a.dataset, work, fC)["threshold"]
+        if a.detector in STORED:
             stores[label] = ScoreStore(work / "scores" / f"{a.detector}_T.json")
     if a.calibrate_only:
+        if a.threshold_mode != "calibrated" or a.detector in ("none", "random", "cleanlab", "random_removal"):
+            raise SystemExit("--calibrate-only is for a thresholded detector in calibrated mode")
         print("P3CALIB", a.dataset, a.detector, json.dumps({k: float(v) for k, v in thresholds.items()}))
         return
     ext_name = cfg["external"]
@@ -146,11 +171,12 @@ def main() -> None:
         raise SystemExit(f"external evaluation set {ext_npy} is missing; grid runs require it (prereg section 4)")
     else:
         print(f"WARNING: no external set {ext_npy}; external evaluation skipped (stage={a.stage})")
-    recipe_note = f"stage={a.stage}; threshold_mode={a.threshold_mode}" + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
+    recipe_note = f"stage={a.stage}; threshold_mode={a.threshold_mode}" + (f"; budget_mult={a.budget_mult:g}" if a.budget_mult is not None else "") + ("; NOT REPORTABLE (pre-freeze)" if a.stage != "grid" else "")
     res = run_condition(cond, df, cache, work, Path(a.out) / "logs", recipe, score_fns=score_fns,
                         thresholds=thresholds, score_stores=stores, n_boot=a.n_boot,
                         manifest_hash=meta["manifest_hash"], repo=Path(__file__).resolve().parents[1],
-                        require_clean=not a.allow_dirty, note=recipe_note, external=external)
+                        require_clean=not a.allow_dirty, note=recipe_note, external=external, stage=a.stage,
+                        n_remove=n_remove)
     t = res["metrics"].get("test", {}).get("macro_auroc", {})
     print("P3RUN", res["run_id"], cond.key, json.dumps({"macro_auroc": t, "record": res["metrics"]["condition_record"]},
                                                        default=str)[:600])

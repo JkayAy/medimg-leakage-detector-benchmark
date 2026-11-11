@@ -15,7 +15,8 @@ import pandas as pd
 
 from .condition import Condition, build_condition, calibrate, row_key, training_set_hash
 from .data import CHEXPERT_TO_NIH, HAM_DX, NIH_LABELS, PAD_TO_HAM
-from .metrics import auroc, brier, ece, group_bootstrap, macro_auroc, one_hot
+from .metrics import (auroc, brier, calibration_slope_intercept, ece, eligible_labels, group_bootstrap, macro_auroc,
+                      macro_auroc_fixed, one_hot)
 from .splits import apply_exclusions, check_split, reference_split
 from .volume_lock import atomic_write_text, locked
 
@@ -24,9 +25,11 @@ EXCLUSIONS = Path(__file__).resolve().parents[2] / "registers" / "cross_split_ex
 SPLIT_SEED = 20261108
 DATASETS = {
     "nih": {"image_col": "Image Index", "arch": "densenet121", "multilabel": True, "labels": NIH_LABELS,
-            "n_out": len(NIH_LABELS), "age_col": "Patient Age", "external": "chexpert"},
+            "n_out": len(NIH_LABELS), "age_col": "Patient Age", "external": "chexpert",
+            "subgroups": ["sex", "age_band", "View Position"]},
     "ham": {"image_col": "image_id", "arch": "resnet50", "multilabel": False, "labels": [], "n_out": 7,
-            "age_col": "age", "external": "pad"},
+            "age_col": "age", "external": "pad",
+            "subgroups": ["sex", "age_band", "dataset"]},  # HAM `dataset` = contributing site / image source
 }
 AGE_BANDS = [0, 18, 40, 60, 80, 200]  # [0,18) [18,40) [40,60) [60,80) [80,+)
 
@@ -112,26 +115,61 @@ def lookup_for(frames: list[pd.DataFrame], image_col: str) -> dict[str, tuple[in
     return out
 
 
-def evaluate(test: pd.DataFrame, probs: np.ndarray, dataset: str, n_boot: int = 2000, seed: int = 0) -> dict:
-    """Macro AUROC with group bootstrap CI, calibration, and subgroup AUROC on T (protocol sections 5-7)."""
+MIN_POS = 50  # eligible label: >= 50 positives and negatives on T (prereg v0.7 section 6)
+SUB_MIN_POS = 20  # a label enters a subgroup's macro AUROC only with >= 20 positives and negatives there
+
+
+def _nanmean(v) -> float:
+    v = np.asarray(v, float)
+    return float(np.nanmean(v)) if np.isfinite(v).any() else float("nan")
+
+
+def targets(frame: pd.DataFrame, dataset: str) -> np.ndarray:
     cfg = DATASETS[dataset]
-    Y = test[cfg["labels"]].to_numpy() if cfg["multilabel"] else one_hot(test["label"].to_numpy(), cfg["n_out"])
+    return frame[cfg["labels"]].to_numpy() if cfg["multilabel"] else one_hot(frame["label"].to_numpy(), cfg["n_out"])
+
+
+def label_names(dataset: str) -> list[str]:
+    cfg = DATASETS[dataset]
+    return list(cfg["labels"]) if cfg["multilabel"] else list(HAM_DX)
+
+
+def evaluate(test: pd.DataFrame, probs: np.ndarray, dataset: str, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Per-run evaluation on T (prereg v0.7 section 6). Point estimates for everything, plus the run-level
+    group-bootstrap interval of the primary metric. All other intervals (subgroups, calibration, paired and
+    hierarchical intervals across seeds) are computed by analysis/analyze.py from the saved probabilities,
+    with the full 2,000 resamples."""
+    Y = targets(test, dataset)
+    names = label_names(dataset)
+    cols = eligible_labels(Y, MIN_POS)
+    if not cols:
+        raise ValueError(f"no label has {MIN_POS} positives on T")
     g = test["group_id"].to_numpy()
-    m = lambda yy, pp: macro_auroc(yy, pp)[0]  # noqa: E731
+    prim = lambda yy, pp: macro_auroc_fixed(yy, pp, cols)  # noqa: E731
+    slopes = [calibration_slope_intercept(Y[:, j], probs[:, j]) for j in cols]
     out = {"n_images": int(len(test)), "n_groups": int(test["group_id"].nunique()),
-           "macro_auroc": group_bootstrap(m, g, Y, probs, n=n_boot, seed=seed),
-           "labels_used": macro_auroc(Y, probs)[1],
-           "ece_mean": float(np.mean([ece(Y[:, j], probs[:, j]) for j in range(Y.shape[1])])),
-           "brier_mean": float(np.mean([brier(Y[:, j], probs[:, j]) for j in range(Y.shape[1])])),
-           "per_label_auroc": {(cfg["labels"][j] if cfg["multilabel"] else str(j)): auroc(Y[:, j], probs[:, j])
-                               for j in range(Y.shape[1])}}
+           "eligible_labels": [names[j] for j in cols],
+           "macro_auroc": group_bootstrap(prim, g, Y, probs, n=n_boot, seed=seed),
+           "macro_auroc_all_labels": macro_auroc(Y, probs)[0], "labels_defined": macro_auroc(Y, probs)[1],
+           "ece_mean": float(np.mean([ece(Y[:, j], probs[:, j]) for j in cols])),
+           "brier_mean": float(np.mean([brier(Y[:, j], probs[:, j]) for j in cols])),
+           "cal_slope_mean": _nanmean([s_[0] for s_ in slopes]),
+           "cal_intercept_mean": _nanmean([s_[1] for s_ in slopes]),
+           "per_label": {names[j]: {"auroc": auroc(Y[:, j], probs[:, j]), "n_positive": int(Y[:, j].sum()),
+                                    "eligible": j in cols} for j in range(Y.shape[1])}}
     subs = {}
-    for col in ("sex", "age_band"):
+    for col in DATASETS[dataset]["subgroups"]:
+        if col not in test:
+            continue
         for val, idx in test.groupby(col).indices.items():
-            n_pos = int(Y[idx].sum())
-            sub = {"n_images": int(len(idx)), "n_positive_labels": n_pos, "unreliable": n_pos < 50}
-            sub["macro_auroc"] = group_bootstrap(m, g[idx], Y[idx], probs[idx], n=max(n_boot // 4, 200), seed=seed)
-            subs[f"{col}={val}"] = sub
+            Ys = Y[idx]
+            sc = [j for j in cols if Ys[:, j].sum() >= SUB_MIN_POS and (1 - Ys[:, j]).sum() >= SUB_MIN_POS]
+            subs[f"{col}={val}"] = {
+                "n_images": int(len(idx)), "n_groups": int(len(np.unique(g[idx]))),
+                "labels_used": [names[j] for j in sc],
+                "positives_per_label": {names[j]: int(Ys[:, j].sum()) for j in cols},
+                "unreliable": len(sc) < max(1, len(cols) // 2),
+                "macro_auroc": macro_auroc_fixed(Ys, probs[idx], sc) if sc else float("nan")}
     out["subgroups"] = subs
     return out
 
@@ -188,7 +226,8 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
                   score_fns: dict | None = None, thresholds: dict | None = None,
                   score_stores: dict | None = None, n_boot: int = 2000,
                   manifest_hash: str = "", repo: str | Path = ".", require_clean: bool = True,
-                  reuse: bool = True, note: str = "", log=print, external: tuple | None = None) -> dict:
+                  reuse: bool = True, note: str = "", log=print, external: tuple | None = None,
+                  stage: str = "grid", n_remove: int | None = None) -> dict:
     """Build, train, evaluate and log one condition. score_fns/thresholds map detector name -> callable/float.
     external: (name, frame, cache) of the external evaluation set, predicted with the same checkpoint."""
     from .runlog import Run
@@ -202,11 +241,13 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
     thr = (thresholds or {}).get(cond.detector)
     store = (score_stores or {}).get(cond.detector)
     train_set, rec = build_condition(cond, train, T, P, image_col, score_fn=sf, threshold=thr,
-                                     score_cache=store.d if store is not None else None)
+                                     score_cache=store.d if store is not None else None, n_remove=n_remove)
+    cleaning = {k: rec.pop(k) for k in ("flagged_keys", "leak_groups", "retained_leak_groups")}
+    rec["n_leak_groups"], rec["n_retained_leak_groups"] = len(cleaning["leak_groups"]), len(cleaning["retained_leak_groups"])
     if store is not None:
         store.save()
     from .runlog import config_hash
-    reuse_key = hashlib.sha256((rec["training_set_hash"] + config_hash(recipe.as_dict()) + str(n_boot)
+    reuse_key = hashlib.sha256((stage + "|" + rec["training_set_hash"] + config_hash(recipe.as_dict()) + str(n_boot)
                                 + split_hash + (external[0] + frame_sha(external[1], ["image_id", "group_id"])
                                                 if external else "")).encode()).hexdigest()
     reuse_path = run_log_dir / "reuse_index.csv"
@@ -215,12 +256,13 @@ def run_condition(cond: Condition, df: pd.DataFrame, cache, work: Path, run_log_
         idx = pd.read_csv(reuse_path)
         hit = idx[idx["reuse_key"] == reuse_key]
         prior = hit.iloc[0].to_dict() if len(hit) else None
-    config = {"condition": cond.__dict__, "recipe": recipe.as_dict(), "split_seed": SPLIT_SEED, "n_boot": n_boot,
+    config = {"condition": cond.__dict__, "stage": stage, "recipe": recipe.as_dict(), "split_seed": SPLIT_SEED, "n_boot": n_boot,
               "threshold": thr, "training_set_hash": rec["training_set_hash"], "reuse_key": reuse_key,
               "note": note}
     with Run(run_log_dir, cond.dataset, config, cond.seed, f"{recipe.arch} (torchvision ImageNet DEFAULT)",
              manifest_hash, split_hash, repo=repo, require_clean=require_clean) as run:
         run.row["notes"] = note
+        atomic_write_text(run.dir / "cleaning.json", json.dumps(cleaning))
         if prior is not None:
             run.row["notes"] = (note + "; " if note else "") + f"reused training set of {prior['run_id']} (identical training_set_hash)"
             metrics = json.loads(Path(prior["metrics_path"]).read_text()) | {"condition_record": rec,

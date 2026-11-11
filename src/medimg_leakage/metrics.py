@@ -85,3 +85,37 @@ def paired_group_bootstrap(metric, groups: np.ndarray, y: np.ndarray, s_a: np.nd
     """Difference metric(y, s_a) - metric(y, s_b) with the same resampled groups for both models."""
     return group_bootstrap(lambda yy, aa, bb: metric(yy, aa) - metric(yy, bb), groups, y, s_a, s_b,
                            n=n, seed=seed, alpha=alpha)
+
+
+def eligible_labels(Y: np.ndarray, min_pos: int = 50) -> list[int]:
+    """Labels with at least min_pos positives and min_pos negatives on the fixed test set T (prereg v0.7
+    section 6). Fixed once per dataset from T's labels only (no model output), then used in every resample."""
+    Y = np.asarray(Y)
+    return [j for j in range(Y.shape[1]) if Y[:, j].sum() >= min_pos and (1 - Y[:, j]).sum() >= min_pos]
+
+
+def macro_auroc_fixed(Y: np.ndarray, S: np.ndarray, cols: list[int]) -> float:
+    """Macro AUROC over a FIXED label set; NaN if any label is undefined in this (re)sample, so a bootstrap
+    never averages over a changing label set (the dropped-resample count is reported)."""
+    vals = [auroc(Y[:, j], S[:, j]) for j in cols]
+    return float("nan") if any(np.isnan(v) for v in vals) else float(np.mean(vals))
+
+
+def calibration_slope_intercept(y: np.ndarray, p: np.ndarray, iters: int = 50) -> tuple[float, float]:
+    """Logistic recalibration y ~ a + b * logit(p) by Newton-Raphson. Returns (slope b, intercept a).
+    Ideal: slope 1, intercept 0. Calibration-in-the-large (intercept with slope fixed at 1) is not used."""
+    y = np.asarray(y, float).ravel()
+    p = np.clip(np.asarray(p, float).ravel(), 1e-6, 1 - 1e-6)
+    if y.min() == y.max():
+        return float("nan"), float("nan")
+    X = np.c_[np.ones_like(p), np.log(p / (1 - p))]
+    w = np.zeros(2)
+    for _ in range(iters):
+        mu = 1 / (1 + np.exp(-(X @ w)))
+        g = X.T @ (y - mu)
+        H = X.T @ (X * (mu * (1 - mu))[:, None]) + 1e-9 * np.eye(2)
+        step = np.linalg.solve(H, g)
+        w += step
+        if np.abs(step).max() < 1e-8:
+            break
+    return float(w[1]), float(w[0])

@@ -40,3 +40,15 @@ def test_linker_trains_and_links_same_group():
     emb_r /= np.linalg.norm(emb_r, axis=1, keepdims=True)
     top1 = (np.argmax(emb_q @ emb_r.T, axis=1) == np.arange(len(groups))).mean()
     assert top1 >= 0.5 and s_same.shape == (len(groups),)
+
+
+def test_linker_selects_epoch_on_validation_pairs():
+    cache, df = make_cache(n_groups=30)
+    groups = training_groups(df)
+    tr, va = groups[:22], groups[22:]
+    cfg = LinkerConfig(epochs=4, patience=2, groups_per_batch=8, pretrained=False, workers=0, lr=1e-3)
+    model, hist = train_linker(tr, cache, cfg, log=lambda *_: None, val_groups=va)
+    epochs = [h for h in hist if "epoch" in h]
+    assert all("val_verification_auroc" in h for h in epochs)
+    sel = hist[-1]
+    assert sel["val_verification_auroc"] == max(h["val_verification_auroc"] for h in epochs)

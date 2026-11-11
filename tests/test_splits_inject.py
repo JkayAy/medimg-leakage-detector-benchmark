@@ -10,7 +10,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from medimg_leakage.inject import (RATES, apply_perturbation, check_injection, inject,  # noqa: E402
+from medimg_leakage.inject import (RATES, apply_perturbation, check_injection, inject, replaced_rows,  # noqa: E402
                                    n_inject)
 from medimg_leakage.splits import ROLES, check_split, reference_split  # noqa: E402
 
@@ -62,11 +62,12 @@ def test_single_image_groups_go_to_T(parts):
 @pytest.mark.parametrize("rate", RATES)
 def test_injection_invariants(parts, t, rate):
     _, _, train, T, P = parts
-    if t == 3 and n_inject(rate, len(T)) > len(P):
-        pytest.skip("pool too small for this synthetic rate")
     leaky = inject(train, T, P, t, rate, seed=1, image_col="image_id")
-    info = check_injection(leaky, train, T, rate, t, "image_id")
-    assert info["injected"] == n_inject(rate, len(T))
+    info = check_injection(leaky, train, T, rate, t, "image_id", test_P=P)
+    want = min(n_inject(rate, len(T)), len(P)) if t == 3 else n_inject(rate, len(T))
+    assert info["injected"] == want
+    assert len(leaky) == len(train)  # replacement design: size constant across rates
+    assert len(replaced_rows(train, leaky, "image_id")) == want
 
 
 @pytest.mark.parametrize("t", [1, 2, 3])
@@ -91,10 +92,20 @@ def test_type2_perturbation_logged_and_stable(parts):
     assert pa == pb[: len(pa)] and all(json.loads(s)["jpeg_quality"] >= 60 for s in pa)
 
 
-def test_type3_too_large_raises(parts):
+def test_type3_capped_at_pool(parts):
     _, _, train, T, P = parts
-    with pytest.raises(ValueError):
-        inject(train, T, P.iloc[:1], 3, 0.25, seed=0, image_col="image_id")
+    leaky = inject(train, T, P.iloc[:1], 3, 0.25, seed=0, image_col="image_id")
+    assert int(leaky["is_leak"].sum()) == 1 and len(leaky) == len(train)
+
+
+@pytest.mark.parametrize("t", [1, 3])
+def test_replaced_rows_nested_across_rates(parts, t):
+    _, _, train, T, P = parts
+    prev = []
+    for rate in RATES[1:]:
+        r = replaced_rows(train, inject(train, T, P, t, rate, seed=3, image_col="image_id"), "image_id")
+        assert set(prev) <= set(r)
+        prev = r
 
 
 def test_unregistered_rate_rejected(parts):
