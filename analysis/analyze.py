@@ -412,8 +412,9 @@ def analyse(grid: Path, cache_dir: Path, dataset: str, stage: str = "grid", n_bo
     subs = {}
     for col in DATASETS[dataset]["subgroups"]:
         if col in T:
-            for val in sorted(T[col].astype(str).unique()):
-                subs[f"sub:{col}={val}"] = (T[col].astype(str) == val).to_numpy()
+            vals = T[col].fillna("unknown").astype(str)  # NaN stays float under astype(str) in pandas
+            for val in sorted(vals.unique()):
+                subs[f"sub:{col}={val}"] = (vals == val).to_numpy()
     bank = {"full": np.ones(len(T), bool)} | exposed | unexposed | subs
     tasks = []
     for row in runs.itertuples():

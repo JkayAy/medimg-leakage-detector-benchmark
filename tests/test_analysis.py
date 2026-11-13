@@ -36,6 +36,7 @@ def _grid(tmp: Path, n_groups=400, per=2, seeds=10, recall_effect=True):
     T = pd.DataFrame({"image_id": [f"i{i}" for i in range(n)], "group_id": [f"g{i // per}" for i in range(n)],
                       "label": rng.integers(0, 7, n), "sex": rng.choice(["M", "F"], n),
                       "age_band": rng.choice(["18-39", "40-59"], n), "dataset": rng.choice(["a", "b"], n)})
+    T.loc[::37, "age_band"] = np.nan  # real data have missing ages (grid analysis crashed on this, 13 Nov)
     T.loc[:350, "label"] = np.arange(351) % 5  # every class gets >= 50 positives
     onehot = np.eye(7)[T["label"]]
     logs = tmp / "logs"
