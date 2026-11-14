@@ -1,7 +1,7 @@
 ---
 title: "How much leakage inflation survives automated cleaning? Residual inflation versus retained same-patient leakage across detector representations in medical image classifiers"
 author: "Ayodele Kolawole"
-status: "DRAFT v0.1, 11 Nov 2026. Target: Journal of Imaging Informatics in Medicine (fallback SPIE JMI); convert to British English and the Springer layout (150-250-word unstructured abstract, 4-6 keywords, Statements and Declarations before references) at typesetting. Every number marked [RESULT: ...] comes from the frozen analysis of logged grid runs and is filled in only after tiers 0-2 are complete. Pre-registration: docs/prereg/prereg_v0.8.md (frozen 11 Nov 2026)."
+status: "DRAFT v0.2, 14 Nov 2026 (results from the frozen analysis inserted). Target: Journal of Imaging Informatics in Medicine (fallback SPIE JMI); convert to British English and the Springer layout (150-250-word unstructured abstract, 4-6 keywords, Statements and Declarations before references) at typesetting. Every number marked [RESULT: ...] comes from the frozen analysis of logged grid runs and is filled in only after tiers 0-2 are complete. Pre-registration: docs/prereg/prereg_v0.8.md (frozen 11 Nov 2026)."
 ---
 
 <!-- Drafting rules: no result without a logged run (placeholders below); references only from paper/references.md
@@ -9,17 +9,12 @@ status: "DRAFT v0.1, 11 Nov 2026. Target: Journal of Imaging Informatics in Medi
 
 # Abstract
 
-**Purpose:** Automated duplicate and leakage detectors are widely used to clean medical imaging datasets before model evaluation. We quantified how much test-set performance inflation from patient-level leakage remains after such cleaning, and how the remaining inflation relates to the share of leaked images a detector removes.
+Automated duplicate detectors are often used to clean medical imaging datasets before evaluation, but how much patient-level leakage inflation they leave behind has not, to our knowledge, been measured. In NIH ChestX-ray14 and HAM10000 we replaced training images with exact copies, perturbed copies or different images of test patients or lesions at 1% to 25% of the test-set size, cleaned the training sets with six detector representations at calibrated thresholds and fixed removal budgets, and compared retrained classifiers with a patient-level reference in a pre-registered design (5 to 10 seeds per condition). Exact copies were always found and removed. Different images of the same lesion or patient were rarely found: recall at calibrated thresholds was at most 0.11 on HAM10000 and 0.32 (siamese linker) on NIH ChestX-ray14. After hash-based cleaning, HAM10000 macro AUROC remained inflated by 0.006 (95% CI 0.002 to 0.010) at 10% and 0.013 (0.007 to 0.018) at 25% leakage (Holm-adjusted p = 0.014); on the leaked lesions themselves, inflation was about 0.04 to 0.06 with or without cleaning. On NIH ChestX-ray14, same-patient leakage did not inflate AUROC even uncleaned. A learned-embedding detector did not leave less inflation than hashing at equal budget, and residual inflation was not significantly related to retained leakage. A label-error negative control was not equivalent to random removal at 25%. Common detectors should not be relied on to remove same-patient leakage; patient identifiers remain the reference, and whether residual leakage matters depends on the dataset.
 
-**Approach:** In NIH ChestX-ray14 and HAM10000 we injected controlled leakage (exact copies, perturbed copies, and different images of test patients or lesions) into the training sets at 1% to 25% of the test-set size, replacing training images so that training-set size stayed constant. Six detector representations (hash, perceptual hash with ImageNet features, SelfClean, fastdup, CleanVision and a siamese patient linker) were applied at calibrated thresholds and at fixed removal budgets, with random removal, label-error ranking (Cleanlab), size-matched and composition-matched controls. Fixed DenseNet-121 and ResNet-50 classifiers were retrained and evaluated against a patient-level reference on a fixed test set and on CheXpert and PAD-UFES-20. The analysis was pre-registered.
-
-**Results:** [RESULT: residual inflation after hash cleaning at 10% and 25%, NIH and HAM10000, with 95% CI; H1 Holm-adjusted p; run ids]. [RESULT: SelfClean versus hash at equal budget, H2]. [RESULT: slope of residual inflation on retained leakage within rate and budget strata, H3]. [RESULT: external AUROC change, H5].
-
-**Conclusions:** [To be written from the confirmatory results only; no claim beyond the pre-registered tests.]
+<!-- Unstructured abstract for JIIM: 242 words. -->
 
 **Keywords:** data leakage; deduplication; near-duplicate detection; chest radiography; dermoscopy; evaluation methodology
 
-<!-- 250-word limit: check after results are inserted. -->
 
 # 1 Introduction
 
@@ -41,13 +36,13 @@ The study design, hypotheses, decision rules and analysis code were pre-register
 
 **HAM10000** [R-Tschandl] contains 10,015 dermoscopic images of 7,470 pigmented skin lesions in seven diagnostic classes, contributed by four image sources. Lesion identifiers define ground-truth groups.
 
-**External sets.** For chest radiographs we used the radiologist-labeled frontal validation and test images of CheXpert [R-Irvin; R-Saporta] (720 images, 700 patients), evaluated on the seven findings shared with NIH ChestX-ray14 (atelectasis, cardiomegaly, consolidation, edema, pleural effusion, pneumonia, pneumothorax). Uncertain labels were ignored for that label (primary) and set to negative or positive in sensitivity analyses. For skin we used PAD-UFES-20 [R-Pacheco] (2,298 smartphone clinical images, 1,373 patients), mapping actinic keratosis to akiec, basal cell carcinoma to bcc, melanoma to mel, nevus to nv and seborrheic keratosis to bkl. Squamous cell carcinoma has no HAM10000 class and was excluded (primary) or mapped to akiec (sensitivity). PAD-UFES-20 is a different modality from dermoscopy; it was used to check whether test-set inflation is accompanied by any change on unseen data, not to estimate generalization.
+**External sets.** For chest radiographs we used the radiologist-labeled frontal validation and test images of CheXpert [R-Irvin; R-Saporta] (720 images, 700 patients), evaluated on the seven findings shared with NIH ChestX-ray14 (atelectasis, cardiomegaly, consolidation, edema, pleural effusion, pneumonia, pneumothorax); the external macro AUROC uses those with at least 20 positive and 20 negative images, fixed from the external labels. Uncertain labels were ignored for that label (primary) and set to negative or positive in sensitivity analyses. For skin we used PAD-UFES-20 [R-Pacheco] (2,298 smartphone clinical images, 1,373 patients), mapping actinic keratosis to akiec, basal cell carcinoma to bcc, melanoma to mel, nevus to nv and seborrheic keratosis to bkl. Squamous cell carcinoma has no HAM10000 class and was excluded (primary) or mapped to akiec (sensitivity). PAD-UFES-20 is a different modality from dermoscopy; it was used to check whether test-set inflation is accompanied by any change on unseen data, not to estimate generalization.
 
 All datasets are public and de-identified and were used under their published terms (Sec. 7). Images were resized to 224 × 224 pixels once and cached; the cache manifests are hashed.
 
 ## 2.2 Reference split, test set and pool
 
-Each dataset was split by group (patient or lesion), with a fixed seed, into training (60% of groups), validation (10%), calibration (10%) and test (20%) partitions. Within the test groups, a fixed subset of images forms the test set T, and the remaining images of multi-image groups (half of each group's images, rounded down) form a pool P that is never part of the reference training set. The calibration partition is split the same way (calib-T, calib-P). On the fixed split, T has 12,768 NIH images (6,162 patients) and 1,606 HAM10000 images (1,494 lesions); P has 8,195 and 400 images. [RESULT: final role counts after exclusions, split_counts.json of the grid].
+Each dataset was split by group (patient or lesion), with a fixed seed, into training (60% of groups), validation (10%), calibration (10%) and test (20%) partitions. Within the test groups, a fixed subset of images forms the test set T, and the remaining images of multi-image groups (half of each group's images, rounded down) form a pool P that is never part of the reference training set. The calibration partition is split the same way (calib-T, calib-P). On the fixed split, T has 12,768 NIH images (6,162 patients) and 1,606 HAM10000 images (1,494 lesions); P has 8,195 and 400 images. After exclusions the reference training sets had 68,664 NIH and 6,004 HAM10000 images, the validation partitions 12,079 and 1,006, calib-T 6,348 and 805, and calib-P 4,062 and 194.
 
 Before any training, every training image was compared with every image of another group in T and P. A training image with an identical 224-pixel array, or a 64-bit perceptual hash at distance 0, was excluded (four NIH images; none in HAM10000), so that pre-existing cross-split duplicates do not confound the reference.
 
@@ -104,7 +99,7 @@ Holm correction [R-Holm] was applied across the six confirmatory tests (H1–H3 
 
 ## 2.8 Implementation and reproducibility
 
-All code is our own (Python, PyTorch). Each run logged its configuration, seed, code commit, library lock-file hash, data manifest hash, split hash, hardware and metrics, under a unique run identifier; figures and tables were generated from the run logs only and cite their run identifiers. Runs were executed on rented cloud graphics processing units (GPUs) through a shared, lock-protected task queue. [RESULT: GPU types and total GPU hours, compute log].
+All code is our own (Python, PyTorch). Each run logged its configuration, seed, code commit, library lock-file hash, data manifest hash, split hash, hardware and metrics, under a unique run identifier; figures and tables were generated from the run logs only and cite their run identifiers. Runs were executed on rented cloud graphics processing units (GPUs) through a shared, lock-protected task queue. All grid runs used NVIDIA RTX PRO 4500 Blackwell GPUs, with 121.5 h of logged run time (10.7 h HAM10000, 110.8 h NIH ChestX-ray14), excluding detector embedding and setup.
 
 ## 2.9 Pre-freeze runs (disclosure)
 
@@ -116,56 +111,91 @@ The author used Claude (Anthropic), a large language model-based assistant, unde
 
 # 3 Results
 
-<!-- Every number below is a placeholder until the frozen analysis has run (analysis/out/<dataset>/results.json). -->
+<!-- Source of every number: analysis/out/final_results.md (frozen analysis, commit 013040d, run on the complete grid; per-cell run identifiers in cells.csv). -->
 
 ## 3.1 Runs and reference performance
 
-[RESULT: runs completed, failed and reused per dataset; run id range]. Reference macro AUROC on T was [RESULT: NIH reference AUROC, 95% CI, run ids] for NIH ChestX-ray14 and [RESULT: HAM reference AUROC] for HAM10000.
+All 760 planned runs per dataset completed successfully (HAM10000: 115 reused; NIH ChestX-ray14: 113 reused); no run failed or was repeated. The reference models reached a macro AUROC on T of 0.952 (range over 10 seeds 0.948–0.955) on HAM10000 and 0.833 (0.831–0.835) on NIH ChestX-ray14. On the external sets, the same reference models reached 0.808 (0.780–0.823) on CheXpert (five findings; pneumonia and pneumothorax had fewer than 20 positive images and were dropped as pre-specified) and 0.609 (0.588–0.635) on PAD-UFES-20, a different imaging modality. The siamese patient linker reached a verification AUROC of 0.999 on validation-partition pairs on both datasets.
 
 ## 3.2 Uncleaned inflation and exposure
 
-[RESULT: Table 1, uncleaned inflation by type and rate with exposure fraction; null-result branch per type]. [RESULT: exposed-subset inflation].
+Table 1 shows inflation without cleaning. Exact copies of test images inflated macro AUROC on both datasets at 25% (HAM10000 0.011, 95% CI 0.005 to 0.017; NIH 0.015, 0.011 to 0.020). Different images of test lesions (Type 3) inflated HAM10000 by 0.013 (0.008 to 0.018) at 25% and by 0.004 (0.000 to 0.008) at 10%. Different images of test patients did not measurably inflate NIH ChestX-ray14 at any rate (25%: 0.001, −0.001 to 0.004); the pre-registered null-result branch applies to NIH Type 3, whose upper 95% bound stayed below δ at every rate. The donor control, which replaced the same training images with images of unrelated patients or lesions, changed AUROC by −0.003 (−0.007 to 0.002) on HAM10000 and 0.000 (−0.002 to 0.003) on NIH at 25%.
+
+Inflation was concentrated in the leaked groups. On the exposed subset of HAM10000 (test images of lesions with injected images), uncleaned Type 3 inflation was 0.039 (0.011 to 0.067) at 5%, 0.050 (0.027 to 0.072) at 10% and 0.039 (0.025 to 0.052) at 25%; on the unexposed subset it was equivalent to zero in every cell. On NIH the exposed-subset differences lay between −0.001 and 0.002.
+
+**Table 1.** Uncleaned inflation, macro AUROC (leaky − reference), mean over seeds with 95% CI. Type 1 and 2: 5 seeds; Types 3 and 4: 10 seeds.
+
+| Type | Rate | HAM10000 | NIH ChestX-ray14 |
+| --- | --- | --- | --- |
+| 1 exact copy | 10% | 0.005 (−0.004 to 0.014) | 0.006 (0.002 to 0.011) |
+| 1 exact copy | 25% | 0.011 (0.005 to 0.017) | 0.015 (0.011 to 0.020) |
+| 2 perturbed copy | 10% | 0.003 (−0.006 to 0.012) | 0.003 (−0.000 to 0.007) |
+| 2 perturbed copy | 25% | 0.006 (0.002 to 0.010) | 0.007 (0.004 to 0.011) |
+| 3 same lesion/patient | 10% | 0.004 (0.000 to 0.008) | 0.000 (−0.002 to 0.002) |
+| 3 same lesion/patient | 25% | 0.013 (0.008 to 0.018) | 0.001 (−0.001 to 0.004) |
+| 4 donor control | 10% | 0.002 (−0.002 to 0.006) | −0.001 (−0.003 to 0.002) |
+| 4 donor control | 25% | −0.003 (−0.007 to 0.002) | 0.000 (−0.002 to 0.003) |
 
 ## 3.3 Detector performance on leaked images
 
-[RESULT: Table 2, precision, recall, AP, flagged and clean images removed at calibrated thresholds, per detector, type and rate]. [RESULT: Jaccard overlap of flagged sets]. [RESULT: linker validation verification AUROC].
+At calibrated thresholds, the hash baseline and SelfClean found every exact copy (recall 1.0 on both datasets). Perturbed copies were found less often (HAM10000: hash about 0.40, SelfClean about 0.01; NIH: hash about 0.05, SelfClean about 0.03). Same-patient and same-lesion images were rarely found (Table 2). On HAM10000 no detector exceeded a recall of 0.11; on NIH only the siamese linker found a substantial share (about 0.32 at every rate), with precision 0.71 at 10%. Detectors flagged largely different images: the mean Jaccard overlap of flagged sets between any two detectors was at most 0.12 for Type 3 at 10%.
+
+**Table 2.** Recall on Type 3 leaked images at the calibrated threshold (mean over seeds), by injection rate 1% / 5% / 10% / 25%.
+
+| Detector | HAM10000 | NIH ChestX-ray14 |
+| --- | --- | --- |
+| Hash baseline | 0.01 / 0.03 / 0.04 / 0.04 | 0.00 / 0.00 / 0.00 / 0.00 |
+| pHash + ImageNet features | 0.00 / 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 / 0.00 |
+| SelfClean | 0.01 / 0.00 / 0.01 / 0.01 | 0.01 / 0.01 / 0.01 / 0.01 |
+| fastdup | 0.10 / 0.11 / 0.10 / 0.09 | 0.04 / 0.03 / 0.03 / 0.02 |
+| CleanVision | 0.00 / 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 / 0.00 |
+| Siamese patient linker | 0.09 / 0.06 / 0.06 / 0.06 | 0.32 / 0.32 / 0.31 / 0.32 |
+
+At Type 3 10%, the calibrated hash threshold on HAM10000 flagged a mean of 59.5 images, of which 52.9 were clean (precision 0.11); SelfClean flagged one image. On NIH, SelfClean flagged 108 images, 97 of them clean (precision 0.10).
 
 ## 3.4 Residual inflation after cleaning (H1)
 
-[RESULT: residual inflation after hash cleaning at 10% and 25%, both datasets, 95% CI, p, Holm-adjusted p, delta class]. [RESULT: size-adjusted and composition-adjusted residuals]. [RESULT: 1% and 5%, descriptive].
+After hash-baseline cleaning, residual inflation on HAM10000 was 0.006 (0.002 to 0.010) at 10% and 0.013 (0.007 to 0.018) at 25% (intersection-union p = 0.002; Holm-adjusted p = 0.014): H1 was supported on HAM10000. The 10% estimate lies below δ (classed "cleaning works"); the 25% estimate is inconclusive against δ. On NIH ChestX-ray14 the residual was −0.000 (−0.002 to 0.002) at 10% and 0.001 (−0.001 to 0.003) at 25% (p = 0.60; Holm p = 1.0): H1 was not supported, consistent with the absence of uncleaned inflation. At 1% and 5% (descriptive) the HAM10000 residuals were −0.000 and 0.004.
+
+The HAM10000 residual was not explained by the smaller number of images that cleaning removed: residual minus a size-matched random-removal control was 0.005 (0.001 to 0.010) at 10% and 0.013 (0.007 to 0.019) at 25%. Against the donor control, the composition-adjusted residual after hash cleaning was 0.004 (0.000 to 0.009) at 10% and 0.015 (0.008 to 0.022) at 25%. On the exposed subset, residual inflation after hash cleaning (0.055 at 10%, 0.039 at 25%) and after SelfClean (0.061, 0.039) was no smaller than without cleaning.
 
 ## 3.5 Learned embedding versus hash at equal budget (H2)
 
-[RESULT: D, 95% CI, p, Holm; recalls of both arms]. [RESULT: calibrated-threshold comparison, descriptive].
+At a removal budget of 1 × k for Type 3 at 10%, SelfClean minus hash residual inflation was −0.002 (−0.007 to 0.003; p = 0.19, Holm p = 0.76) on HAM10000 and 0.000 (−0.002 to 0.003; p = 0.62, Holm p = 1.0) on NIH: H2 was not supported on either dataset. The two detectors removed similar, small shares of the leaked images at this budget (recall HAM10000: SelfClean 0.041, hash 0.064; NIH: 0.041 and 0.020).
 
 ## 3.6 Residual inflation versus retained leakage (H3)
 
-[RESULT: Figure 2 operating curve; identifiability check; slope b with 95% CI, p, Holm; pooled-model sensitivity]. [RESULT: H3b recall versus AP].
+Recall varied enough across detectors for H3 to be tested on both datasets (recall spread ≥ 0.10 in all six rate × budget strata on both). The slope of residual inflation on retained leakage, within strata, was 0.052 (−0.010 to 0.113; p = 0.039, Holm p = 0.20) on HAM10000 and 0.003 (−0.008 to 0.014; p = 0.23, Holm p = 0.76) on NIH: H3 was not supported on either dataset. A pooled model without stratum effects, reported as a sensitivity analysis because rate and budget confound it, gave 0.029 (0.008 to 0.049) on HAM10000. Recall was not a better predictor of residual inflation than AP (secondary; HAM10000 difference in within-rate Spearman correlations 0.35, 95% CI −0.29 to 0.47; NIH −0.01, −0.12 to 0.14).
 
 ## 3.7 Controls, external sets, calibration and subgroups
 
-[RESULT: rate-0 equivalence per detector; Cleanlab versus random; donor versus reference; unexposed subset]. [RESULT: H5 external differences, CheXpert and PAD-UFES-20]. [RESULT: calibration differences]. [RESULT: subgroup residuals, flagged where unreliable].
+At 0% leakage every detector's cleaning was equivalent to the reference (all 12 TOSTs). The donor control was equivalent to the reference at 10% and 25%, and residual inflation on the unexposed subset was equivalent to zero in all 24 cells. The label-error negative control behaved as intended at 10% (Cleanlab equivalent to random removal at every budget on both datasets) but not at 25%: Cleanlab left less inflation than random removal on HAM10000 at every budget (for example −0.008, 90% CI −0.015 to −0.002, at 1 × k) and on NIH at 2 × k (−0.012, −0.016 to −0.009).
+
+External AUROC after uncleaned Type 3 leakage was not shown to be equivalent to the reference at any rate on either dataset (90% intervals reaching up to 0.02 from zero, beyond δ); these tests are inconclusive and show no evidence of a change. Calibration changed little: after hash cleaning at Type 3 10%, ECE changed by 0.003 (−0.003 to 0.008) on HAM10000 and 0.000 on NIH, and the Brier score by −0.002 and 0.000. Subgroup residuals (sex, age band, view position, image source) are given in [SUPPLEMENT: subgroup table generated from results.json]; none is interpreted beyond the full-test-set results.
 
 # 4 Discussion
 
-<!-- Written after the results. Planned structure, kept free of claims until then:
-1. Principal finding in one paragraph, in associational language, with the H1-H3 decisions as tested.
-2. Relation to prior work: consistency with low same-patient recall reported for SelfClean [R-Groger2024] and hash screens [R-Huang];
-   what the residual-versus-retained-leakage relation adds; Nguyen [R-Nguyen] as the closest pipeline study.
-3. Practical meaning for evaluators and curators (NHS context, Sec. 1): what a "deduplicated" claim does and does not
-   guarantee; patient identifiers remain the reference; local validation on the deploying site's own data is required.
-4. Failure modes and how each would be detected (seed for a hazard log): residual same-patient leakage; detector
-   thresholds transferred across leakage mixes; cleaning that removes clean images; composition shift from cleaning.
-5. Limitations (from the pre-registration): two datasets and modalities; injected leakage is a model of real leakage;
-   ground truth depends on identifier quality and misses leakage the identifiers miss; one fixed architecture and recipe
-   per modality; detectors compared as representations under a common scoring rule, not run end to end; SelfClean fitted
-   on all images; GPU non-determinism of detector embeddings; HAM10000 25% realized at 24.9%; budgets tied to the injected
-   count, which a user does not know; PAD-UFES-20 is a different modality; small external sets; subgroup labels noisy.
-6. Research use only: no model here is diagnostic or clinically validated. -->
+Across two datasets and six detector representations, automated cleaning removed exact copies of test images completely but removed few different images of the same patient or lesion. Where such leakage inflated test performance (HAM10000), the inflation remained after hash-based cleaning, by 0.006 macro AUROC at 10% and 0.013 at 25% leakage of the test-set size, and it was no smaller on the leaked lesions themselves after cleaning with any of the tested detectors. Where it did not inflate test performance (NIH ChestX-ray14), there was nothing for cleaning to remove. The two further hypotheses were not supported: a learned self-supervised embedding did not leave less inflation than hashing at the same removal budget, and the within-stratum relation between retained leakage and residual inflation was not significant after correction for multiple testing.
+
+**Size of the effect.** The supported H1 result is small on the whole test set. At 10% leakage the estimate and its upper bound lie below the pre-specified material threshold of 0.01, and at 25% the estimate exceeds it but the interval does not exclude it. The inflation is diluted on the full test set because only the leaked groups are affected: on the exposed subset of HAM10000 it was about 0.04 to 0.06 AUROC, and on the unexposed subset it was equivalent to zero. The full-test-set figure therefore scales with how many test patients or lesions have leaked images, which in real data is unknown. The exposed-subset result is the more direct measure of how much a model profits from having seen a lesion, and it did not change with cleaning.
+
+**Why the datasets differ.** In HAM10000 the grouping unit is the lesion, so a Type 3 image shows the same lesion as a test image. In NIH ChestX-ray14 the grouping unit is the patient, whose radiographs in the dataset include follow-up studies that can carry different finding labels. A model that has seen one image of a lesion may recognize that lesion and its diagnosis; a model that has seen another radiograph of a patient gains less if the findings differ between studies. This is a hypothesis, not a result. Our design does not identify which of these differences explains the contrast, and we do not claim that same-patient leakage is harmless in chest radiography generally: exact copies did inflate NIH by 0.015 at 25%, and other label structures, tasks or architectures may behave differently. The NIH result is consistent with the observation that patient identity is recoverable from chest radiographs [R-Packhauser] without that identity necessarily helping a classifier predict the finding.
+
+**Relation to prior work.** The low same-patient recall of hash and generic-embedding detectors agrees with the low same-patient average precision reported for SelfClean on CheXpert [R-Groger2024] and the low recovery of same-patient brain MRI slices by a perceptual-hash screen [R-Huang], and with benchmarks of pretrained embeddings for near-duplicate detection [R-Truong]. Studies of splitting errors have reported far larger inflation [R-Yagis; R-Bussola; R-Nguyen], but they compared whole-dataset image-level splits with subject-level splits, in which most test subjects can be exposed; our rates expose a minority of test groups and our estimates should be read per exposed group (Sec. 3.2). The contribution here is the evaluator's quantity, residual inflation after cleaning against a verified patient-level reference at fixed training-set size, rather than pair-ranking accuracy.
+
+**Practical meaning.** A dataset described as "deduplicated" by hashing or by generic embedding similarity can still contain same-patient or same-lesion leakage, and on some datasets that leakage inflates performance on the affected patients. A purpose-trained patient linker found about a third of same-patient chest radiographs, more than any generic tool, but still left most in place. For evaluators of imaging AI, including NHS teams assembling local validation sets (Sec. 1), patient identifiers remain the only reliable safeguard; where identifiers are unavailable, automated cleaning should be reported as a partial measure, and reported performance should be checked on a split that is known to be patient-disjoint. Local validation on the deploying site's own data remains necessary.
+
+**Failure modes and how they would be detected.** (i) Residual same-patient leakage after cleaning: detected only by a patient-level split or a purpose-trained linker, not by generic deduplication. (ii) A detector threshold calibrated on one leakage mix and applied to another: we fixed one threshold for all types, and recall varied widely by type (Sec. 3.3). (iii) Cleaning that removes mostly clean images (hash precision 0.11 on HAM10000 Type 3; SelfClean 0.10 on NIH): detected by inspecting flagged pairs before removal. (iv) Changes in training-set composition caused by cleaning: our size and donor controls did not account for the HAM10000 residual, but in other data they might.
+
+**Negative-control failure.** Cleanlab, which ranks label issues without any train–test pairing and was intended as a negative control, left less inflation than random removal at 25% leakage (HAM10000 at every budget; NIH at the largest). A plausible explanation is that leaked images whose labels disagree with the model's out-of-sample predictions are ranked high, but we did not test this. It means that label-error removal is not inert at high leakage, and differences of similar size between other arms at 25% should be read with caution.
+
+**Limitations.** We studied two datasets and two modalities with one fixed architecture and training recipe per modality, so the results may not transfer to other tasks, label structures or models. Injected leakage is a model of real leakage: images were moved into training at chosen rates, and real collections may contain leakage that patient identifiers miss and that our ground truth therefore cannot count. Detectors were compared as representations under a common scoring rule (maximum cosine similarity to the test set), not run end to end through each tool's native pipeline; SelfClean's representation was fitted on all images, including the test set, which can only favor it. Calibrated thresholds were fixed on injected leakage of all three types, and the removal budgets are tied to the injected count, which a user does not know. On HAM10000, Type 3 at 25% was realized at 24.9% because the pool was exhausted. Detector embeddings computed on GPUs are not bit-for-bit deterministic. The external sets are small (CheXpert, 720 images and five usable findings) or of a different modality (PAD-UFES-20), so the external equivalence tests were inconclusive rather than informative. Subgroup labels are coarse and some subgroups are small. Five of the six confirmatory tests were not supported; the supported test has a small full-test-set effect.
+
+No model in this study is a diagnostic device or clinically validated; all models and results are research evidence only.
 
 # 5 Conclusion
 
-[To be written from the confirmatory results only.]
+Common automated duplicate detectors removed exact copies of test images but few different images of the same patient or lesion. On HAM10000, test-set inflation from same-lesion leakage survived hash-based cleaning and was concentrated in the leaked lesions; on NIH ChestX-ray14, same-patient leakage did not inflate performance. Automated cleaning should not be presented as equivalent to a patient-level split, and whether residual leakage matters should be checked on each dataset.
 
 # Disclosures
 
