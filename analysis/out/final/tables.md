@@ -498,7 +498,7 @@ Cleanlab and random removal, each against the reference (NIH ChestX-ray14):
 | t3|r0.25|hash_baseline | 0.0010 (-0.0038 to 0.0057) | -0.0049 (-0.0078 to -0.0020) |
 | t3|r0.25|selfclean | -0.0012 (-0.0078 to 0.0054) | -0.0065 (-0.0093 to -0.0036) |
 
-## S10h. HAM10000: subgroup residuals (Type 3; labels with ≥ 20 positives in the subgroup)
+## S10h. HAM10000: subgroup residuals (Type 3; subgroups in which every eligible label has ≥ 20 positives and ≥ 20 negatives)
 
 | Cell | Subgroup | Estimate (95% CI) | δ class |
 | --- | --- | --- | --- |
@@ -628,7 +628,7 @@ Cleanlab and random removal, each against the reference (NIH ChestX-ray14):
 | t3|r0.25|hash_baseline | 0.0003 (-0.0016 to 0.0022) | 0.0000 (-0.0003 to 0.0002) |
 | t3|r0.25|selfclean | 0.0005 (-0.0019 to 0.0029) | 0.0000 (-0.0003 to 0.0003) |
 
-## S10n. NIH ChestX-ray14: subgroup residuals (Type 3; labels with ≥ 20 positives in the subgroup)
+## S10n. NIH ChestX-ray14: subgroup residuals (Type 3; subgroups in which every eligible label has ≥ 20 positives and ≥ 20 negatives)
 
 | Cell | Subgroup | Estimate (95% CI) | δ class |
 | --- | --- | --- | --- |

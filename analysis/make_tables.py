@@ -339,7 +339,7 @@ def main() -> None:
             for sg, e in v.items():
                 if isinstance(e, dict) and "estimate" in e:
                     rows.append([k, sg.replace("sub:", ""), ci(e, 4), e.get("delta_class", "")])
-        o.append(f"## S10{d[0]}. {DS[d]}: subgroup residuals (Type 3; labels with ≥ 20 positives in the subgroup)\n")
+        o.append(f"## S10{d[0]}. {DS[d]}: subgroup residuals (Type 3; subgroups in which every eligible label has ≥ 20 positives and ≥ 20 negatives)\n")
         o.append(table(["Cell", "Subgroup", "Estimate (95% CI)", "δ class"], rows))
 
     # S11 Jaccard
