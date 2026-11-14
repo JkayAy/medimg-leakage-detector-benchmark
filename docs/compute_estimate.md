@@ -383,3 +383,7 @@ Pod hgq3svub54cqp9, NVIDIA L4 secure, EU-RO-1, USD 0.59/h (RTX 4090, RTX PRO 450
   - External evaluation is present in every run.
   - The eligible labels are akiec, bcc, bkl, mel and nv, as stated in the pre-registration.
 - **Detector-side recall** on Type 3, 25%, budget 0.5 × k ranged from 0.03 (random) to 0.175 (linker). That is a spread of 0.145, above the H3 identifiability bar of 0.10, at one seed and one stratum.
+
+## Actual grid cost (recorded 14 Nov 2026)
+
+Grid (v0.8, 760 tasks per dataset) ran 11–13 Nov 2026 on three NVIDIA RTX PRO 4500 Blackwell pods (USD 0.72/h each, EU-RO-1). Logged run time from the run log: HAM10000 10.7 h, NIH ChestX-ray14 110.8 h (121.5 h; reused runs take seconds). Measured per-run times: HAM10000 about 50–80 s, NIH about 640 s, NIH Cleanlab and CleanVision budget runs about 1,300–1,600 s. RunPod billing for 12–13 Nov: pods about USD 95 (GPU) plus about USD 2.5 CPU and disk, and storage about USD 0.82 per day. USD 27.2 of public-endpoint charges on 12 Nov were not from this project. Final analysis on a 16-vCPU CPU pod (USD 0.48/h) took 24 min; the pod was left running longer than needed (about 5 h, about USD 2.4) because its script restarted after its idle sleep.
