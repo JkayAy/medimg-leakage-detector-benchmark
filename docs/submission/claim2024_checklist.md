@@ -8,7 +8,7 @@ Source of item numbers and short titles: Tejani AS et al., CLAIM 2024 Update, Ra
 | 2 | Summary of study design, methods, results, and conclusions | Abstract (unstructured, per JIIM) |
 | 3 | Scientific and/or clinical background, intended use and role of the AI approach | Sec. 1 |
 | 4 | Study aims, objectives, and hypotheses | Sec. 1 (H1–H3); Sec. 2.7 |
-| 5 | Prospective or retrospective study | Sec. 2 (retrospective use of public datasets; controlled injection experiment) — make explicit in Sec. 2.1 |
+| 5 | Prospective or retrospective study | Sec. 2.1 (retrospective, controlled experiment on public datasets) |
 | 6 | Study goal | Sec. 1, Sec. 2.7 |
 | 7 | Data sources | Sec. 2.1; Data availability |
 | 8 | Inclusion and exclusion criteria | Sec. 2.2 (cross-split exclusions), Sec. 2.6 (eligible labels) |
@@ -24,7 +24,7 @@ Source of item numbers and short titles: Tejani AS et al., CLAIM 2024 Update, Ra
 | 18 | Inter- and intrarater variability | Not assessed (public labels); state in Limitations |
 | 19 | How data were assigned to partitions | Sec. 2.2 |
 | 20 | Level at which partitions are disjoint | Sec. 2.2 (patient / lesion) |
-| 21 | Intended sample size | Sec. 2.5 (seeds); docs/power_check.md (pre-registered power check) — add one sentence to Sec. 2.7 |
+| 21 | Intended sample size | Sec. 2.5 (pre-registered power simulation; docs/power_check.md) |
 | 22 | Detailed description of model | Sec. 2.4 (detectors), Sec. 2.5 (classifiers) |
 | 23 | Software libraries, frameworks, and packages | Sec. 2.8 (Python, PyTorch); detector register; add versions in supplement |
 | 24 | Initialization of model parameters | Sec. 2.5 (ImageNet weights) |
@@ -39,7 +39,7 @@ Source of item numbers and short titles: Tejani AS et al., CLAIM 2024 Update, Ra
 | 33 | Testing on external data | Sec. 2.1, 3.7 (CheXpert, PAD-UFES-20) |
 | 34 | Clinical trial registration | Not applicable; pre-registration frozen in repository (Sec. 2) |
 | 35 | Numbers of patients or examinations included and excluded | Sec. 2.2; Table S1 |
-| 36 | Demographic and clinical characteristics of cases in each partition | Not reported — ADD a supplementary table (sex, age band, view/source by partition) from split files before submission |
+| 36 | Demographic and clinical characteristics of cases in each partition | Sec. 3.1; Table S13 (analysis/out/final/demographics.md) |
 | 37 | Performance metrics and measures of statistical uncertainty | Sec. 3; Tables 1–2, S1–S12 |
 | 38 | Estimates of diagnostic performance and their precision | Table S1 (reference AUROC); diagnostic accuracy not a study outcome |
 | 39 | Failure analysis of incorrectly classified cases | Not applicable as such; failure modes of cleaning in Sec. 4 and docs/submission/failure_modes.md |
@@ -49,4 +49,4 @@ Source of item numbers and short titles: Tejani AS et al., CLAIM 2024 Update, Ra
 | 43 | Availability of software, trained model, and/or data | Statements and Declarations |
 | 44 | Sources of funding and role of funders | Statements and Declarations |
 
-Open items before submission: item 5 sentence, item 21 sentence, item 23 versions table, item 36 demographics table.
+Open item before submission: item 23 library versions table (from the lock file).
