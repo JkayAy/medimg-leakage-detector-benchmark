@@ -4,10 +4,10 @@ Estimates are macro AUROC differences on T (cleaned or leaky minus reference), m
 
 ## S1. Runs, partitions and reference models (10 seeds, mean and range)
 
-| Dataset | Runs | Reused | Reference run IDs | T images | T groups | P images | Train | Train excluded | Reference macro AUROC (eligible) | Macro AUROC (all labels) | External primary | External sens. 1 | External sens. 2 | ECE | Brier | Cal. slope | Cal. intercept | Linker val. verification AUROC |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HAM10000 | 760 | 115 | P3-20261111-001 … P3-20261112-249 | 1606 | 1494 | 400 | 6004 | 0 | 0.952 (0.948–0.955) | 0.956 (0.947–0.963) | 0.609 (0.588–0.635) | 0.607 (0.586–0.634) | – | 0.026 | 0.044 | 0.83 | -0.08 | 0.9985 (epoch 10) |
-| NIH ChestX-ray14 | 760 | 113 | P3-20261112-049 … P3-20261113-073 | 12768 | 6162 | 8195 | 68664 | 4 | 0.833 (0.831–0.835) | 0.839 (0.836–0.841) | 0.808 (0.780–0.823) | 0.808 (0.780–0.823) | 0.808 (0.780–0.823) | 0.009 | 0.039 | 0.90 | -0.20 | 0.9981 (epoch 10) |
+| Dataset | Runs | Reused | Reference run IDs | T images | T groups | P images | Train | Train excluded | Validation | Calib-T | Calib-P | Reference macro AUROC (eligible) | Macro AUROC (all labels) | External primary | External sens. 1 | External sens. 2 | ECE | Brier | Cal. slope | Cal. intercept | Linker val. verification AUROC |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HAM10000 | 760 | 115 | P3-20261111-001 … P3-20261112-249 | 1606 | 1494 | 400 | 6004 | 0 | 1006 | 805 | 194 | 0.952 (0.948–0.955) | 0.956 (0.947–0.963) | 0.609 (0.588–0.635) | 0.607 (0.586–0.634) | – | 0.026 | 0.044 | 0.83 | -0.08 | 0.9985 (epoch 10) |
+| NIH ChestX-ray14 | 760 | 113 | P3-20261112-049 … P3-20261113-073 | 12768 | 6162 | 8195 | 68664 | 4 | 12079 | 6348 | 4062 | 0.833 (0.831–0.835) | 0.839 (0.836–0.841) | 0.808 (0.780–0.823) | 0.808 (0.780–0.823) | 0.808 (0.780–0.823) | 0.009 | 0.039 | 0.90 | -0.20 | 0.9981 (epoch 10) |
 
 External primary: PAD-UFES-20 (SCC excluded) / CheXpert U-Ignore. Sens. 1: PAD SCC→akiec / CheXpert U-Ones. Sens. 2: CheXpert U-Zeros. Linker validation pairs use random different-group negatives (easy-case check).
 
@@ -85,30 +85,30 @@ Null branch (upper bound < δ): type1: no (max upper 0.0169); type2: no (max upp
 
 | Type | Rate | Detector | Recall | Precision | AP | Flagged | Clean removed | Residual (95% CI) | δ class | Retained fraction |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0.01 | Hash baseline | 1.000 | 0.229 | 1.000 | 69.8 | 53.8 | -0.0010 (-0.0088 to 0.0068) | cleaning works | n/a |
-| 1 | 0.01 | SelfClean representation | 1.000 | 1.000 | 1.000 | 16.0 | 0.0 | 0.0004 (-0.0054 to 0.0063) | cleaning works | n/a |
+| 1 | 0.01 | Hash baseline | 1.000 | 0.229 | 1.000 | 69.8 | 53.8 | -0.0010 (-0.0088 to 0.0068) | cleaning works | -0.52 |
+| 1 | 0.01 | SelfClean representation | 1.000 | 1.000 | 1.000 | 16.0 | 0.0 | 0.0004 (-0.0054 to 0.0063) | cleaning works | 0.23 |
 | 1 | 0.05 | Hash baseline | 1.000 | 0.605 | 1.000 | 132.2 | 52.2 | 0.0008 (-0.0050 to 0.0067) | cleaning works | 0.26 |
 | 1 | 0.05 | SelfClean representation | 1.000 | 1.000 | 1.000 | 80.0 | 0.0 | 0.0001 (-0.0055 to 0.0056) | cleaning works | 0.02 |
 | 1 | 0.1 | Hash baseline | 1.000 | 0.759 | 1.000 | 212.2 | 51.2 | -0.0013 (-0.0076 to 0.0050) | cleaning works | -0.28 |
 | 1 | 0.1 | SelfClean representation | 1.000 | 1.000 | 1.000 | 161.0 | 0.0 | -0.0024 (-0.0090 to 0.0042) | cleaning works | -0.51 |
 | 1 | 0.25 | Hash baseline | 1.000 | 0.892 | 1.000 | 450.8 | 48.8 | 0.0005 (-0.0066 to 0.0075) | cleaning works | 0.04 |
 | 1 | 0.25 | SelfClean representation | 1.000 | 1.000 | 1.000 | 402.0 | 0.0 | -0.0004 (-0.0091 to 0.0083) | cleaning works | -0.04 |
-| 2 | 0.01 | Hash baseline | 0.413 | 0.109 | 0.170 | 60.6 | 54.0 | -0.0042 (-0.0133 to 0.0049) | cleaning works | n/a |
-| 2 | 0.01 | SelfClean representation | 0.013 | 1.000 | 0.032 | 0.2 | 0.0 | -0.0013 (-0.0059 to 0.0032) | cleaning works | n/a |
+| 2 | 0.01 | Hash baseline | 0.413 | 0.109 | 0.170 | 60.6 | 54.0 | -0.0042 (-0.0133 to 0.0049) | cleaning works | 2.22 |
+| 2 | 0.01 | SelfClean representation | 0.013 | 1.000 | 0.032 | 0.2 | 0.0 | -0.0013 (-0.0059 to 0.0032) | cleaning works | 0.69 |
 | 2 | 0.05 | Hash baseline | 0.397 | 0.371 | 0.287 | 85.6 | 53.8 | -0.0007 (-0.0076 to 0.0062) | cleaning works | 0.32 |
 | 2 | 0.05 | SelfClean representation | 0.015 | 1.000 | 0.059 | 1.2 | 0.0 | 0.0019 (-0.0042 to 0.0080) | cleaning works | -0.82 |
 | 2 | 0.1 | Hash baseline | 0.396 | 0.542 | 0.382 | 117.4 | 53.6 | 0.0005 (-0.0067 to 0.0076) | cleaning works | 0.15 |
 | 2 | 0.1 | SelfClean representation | 0.010 | 1.000 | 0.087 | 1.6 | 0.0 | 0.0056 (-0.0016 to 0.0128) | inconclusive | 1.68 |
 | 2 | 0.25 | Hash baseline | 0.398 | 0.754 | 0.516 | 211.8 | 52.0 | 0.0034 (-0.0025 to 0.0093) | cleaning works | 0.55 |
 | 2 | 0.25 | SelfClean representation | 0.009 | 1.000 | 0.185 | 3.8 | 0.0 | 0.0037 (-0.0033 to 0.0107) | inconclusive | 0.60 |
-| 3 | 0.01 | Hash baseline | 0.013 | 0.004 | 0.004 | 54.2 | 54.0 | -0.0004 (-0.0041 to 0.0034) | cleaning works | n/a |
-| 3 | 0.01 | pHash + ImageNet features | 0.000 | n/a | 0.017 | 0.0 | 0.0 | -0.0018 (-0.0098 to 0.0063) | cleaning works | n/a |
-| 3 | 0.01 | SelfClean representation | 0.006 | 1.000 | 0.014 | 0.1 | 0.0 | 0.0000 (-0.0045 to 0.0045) | cleaning works | n/a |
-| 3 | 0.01 | fastdup representation | 0.100 | 0.064 | 0.107 | 24.4 | 22.8 | -0.0009 (-0.0075 to 0.0057) | cleaning works | n/a |
-| 3 | 0.01 | CleanVision | 0.000 | n/a | 0.001 | 0.0 | 0.0 | -0.0018 (-0.0098 to 0.0063) | cleaning works | n/a |
-| 3 | 0.01 | Siamese patient linker | 0.088 | 0.118 | 0.075 | 11.4 | 10.0 | -0.0015 (-0.0085 to 0.0055) | cleaning works | n/a |
-| 3 | 0.01 | CleanVision (default) | 0.000 | n/a | 0.001 | 0.0 | 0.0 | -0.0018 (-0.0098 to 0.0063) | cleaning works | n/a |
-| 3 | 0.01 | fastdup representation (default) | 0.125 | 0.040 | 0.107 | 48.8 | 46.8 | -0.0007 (-0.0081 to 0.0067) | cleaning works | n/a |
+| 3 | 0.01 | Hash baseline | 0.013 | 0.004 | 0.004 | 54.2 | 54.0 | -0.0004 (-0.0041 to 0.0034) | cleaning works | 0.60 |
+| 3 | 0.01 | pHash + ImageNet features | 0.000 | n/a | 0.017 | 0.0 | 0.0 | -0.0018 (-0.0098 to 0.0063) | cleaning works | 2.85 |
+| 3 | 0.01 | SelfClean representation | 0.006 | 1.000 | 0.014 | 0.1 | 0.0 | 0.0000 (-0.0045 to 0.0045) | cleaning works | 0.06 |
+| 3 | 0.01 | fastdup representation | 0.100 | 0.064 | 0.107 | 24.4 | 22.8 | -0.0009 (-0.0075 to 0.0057) | cleaning works | 1.44 |
+| 3 | 0.01 | CleanVision | 0.000 | n/a | 0.001 | 0.0 | 0.0 | -0.0018 (-0.0098 to 0.0063) | cleaning works | 2.85 |
+| 3 | 0.01 | Siamese patient linker | 0.088 | 0.118 | 0.075 | 11.4 | 10.0 | -0.0015 (-0.0085 to 0.0055) | cleaning works | 2.40 |
+| 3 | 0.01 | CleanVision (default) | 0.000 | n/a | 0.001 | 0.0 | 0.0 | -0.0018 (-0.0098 to 0.0063) | cleaning works | 2.85 |
+| 3 | 0.01 | fastdup representation (default) | 0.125 | 0.040 | 0.107 | 48.8 | 46.8 | -0.0007 (-0.0081 to 0.0067) | cleaning works | 1.14 |
 | 3 | 0.05 | Hash baseline | 0.030 | 0.042 | 0.017 | 56.2 | 53.8 | 0.0036 (0.0000 to 0.0073) | cleaning works | 1.27 |
 | 3 | 0.05 | pHash + ImageNet features | 0.000 | n/a | 0.038 | 0.0 | 0.0 | 0.0013 (-0.0053 to 0.0079) | cleaning works | 0.45 |
 | 3 | 0.05 | SelfClean representation | 0.004 | 1.000 | 0.027 | 0.3 | 0.0 | 0.0040 (0.0000 to 0.0079) | cleaning works | 1.39 |
@@ -134,7 +134,7 @@ Null branch (upper bound < δ): type1: no (max upper 0.0169); type2: no (max upp
 | 3 | 0.25 | CleanVision (default) | 0.003 | 1.000 | 0.037 | 1.0 | 0.0 | 0.0087 (-0.0019 to 0.0193) | inconclusive | 0.68 |
 | 3 | 0.25 | fastdup representation (default) | 0.105 | 0.484 | 0.190 | 86.8 | 44.8 | 0.0100 (0.0037 to 0.0163) | inconclusive | 0.78 |
 
-Retained fraction = residual / uncleaned inflation (prereg §6); shown only where |uncleaned| ≥ 0.002, otherwise the ratio is not interpretable.
+Retained fraction = residual / uncleaned inflation (prereg §6), for every cell; it is unstable and not interpretable where uncleaned inflation is close to zero (all NIH Type 3 cells; HAM10000 at 1% and 5%).
 
 ## S6h. HAM10000: operating-curve arm (Type 3, removal budget × k)
 
@@ -214,56 +214,56 @@ Null branch (upper bound < δ): type1: no (max upper 0.0195); type2: no (max upp
 
 | Type | Rate | Detector | Recall | Precision | AP | Flagged | Clean removed | Residual (95% CI) | δ class | Retained fraction |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0.01 | Hash baseline | 1.000 | 1.000 | 1.000 | 128.0 | 0.0 | 0.0009 (-0.0023 to 0.0040) | cleaning works | n/a |
-| 1 | 0.01 | SelfClean representation | 1.000 | 0.567 | 1.000 | 225.8 | 97.8 | -0.0015 (-0.0045 to 0.0015) | cleaning works | n/a |
+| 1 | 0.01 | Hash baseline | 1.000 | 1.000 | 1.000 | 128.0 | 0.0 | 0.0009 (-0.0023 to 0.0040) | cleaning works | -0.67 |
+| 1 | 0.01 | SelfClean representation | 1.000 | 0.567 | 1.000 | 225.8 | 97.8 | -0.0015 (-0.0045 to 0.0015) | cleaning works | 1.13 |
 | 1 | 0.05 | Hash baseline | 1.000 | 1.000 | 1.000 | 638.0 | 0.0 | -0.0007 (-0.0046 to 0.0032) | cleaning works | -0.22 |
 | 1 | 0.05 | SelfClean representation | 1.000 | 0.867 | 1.000 | 735.8 | 97.8 | -0.0013 (-0.0055 to 0.0028) | cleaning works | -0.41 |
 | 1 | 0.1 | Hash baseline | 1.000 | 1.000 | 1.000 | 1277.0 | 0.0 | -0.0002 (-0.0041 to 0.0036) | cleaning works | -0.04 |
 | 1 | 0.1 | SelfClean representation | 1.000 | 0.929 | 1.000 | 1374.6 | 97.6 | -0.0004 (-0.0046 to 0.0037) | cleaning works | -0.07 |
 | 1 | 0.25 | Hash baseline | 1.000 | 1.000 | 1.000 | 3192.0 | 0.0 | -0.0011 (-0.0061 to 0.0039) | cleaning works | -0.07 |
 | 1 | 0.25 | SelfClean representation | 1.000 | 0.971 | 1.000 | 3287.8 | 95.8 | -0.0022 (-0.0071 to 0.0027) | cleaning works | -0.14 |
-| 2 | 0.01 | Hash baseline | 0.045 | 1.000 | 0.053 | 5.8 | 0.0 | 0.0001 (-0.0030 to 0.0031) | cleaning works | n/a |
-| 2 | 0.01 | SelfClean representation | 0.030 | 0.037 | 0.011 | 101.8 | 98.0 | -0.0008 (-0.0050 to 0.0033) | cleaning works | n/a |
-| 2 | 0.05 | Hash baseline | 0.052 | 1.000 | 0.083 | 33.0 | 0.0 | 0.0028 (-0.0006 to 0.0062) | cleaning works | n/a |
-| 2 | 0.05 | SelfClean representation | 0.024 | 0.134 | 0.029 | 113.0 | 97.8 | -0.0001 (-0.0043 to 0.0040) | cleaning works | n/a |
+| 2 | 0.01 | Hash baseline | 0.045 | 1.000 | 0.053 | 5.8 | 0.0 | 0.0001 (-0.0030 to 0.0031) | cleaning works | 0.10 |
+| 2 | 0.01 | SelfClean representation | 0.030 | 0.037 | 0.011 | 101.8 | 98.0 | -0.0008 (-0.0050 to 0.0033) | cleaning works | -1.11 |
+| 2 | 0.05 | Hash baseline | 0.052 | 1.000 | 0.083 | 33.0 | 0.0 | 0.0028 (-0.0006 to 0.0062) | cleaning works | 2.05 |
+| 2 | 0.05 | SelfClean representation | 0.024 | 0.134 | 0.029 | 113.0 | 97.8 | -0.0001 (-0.0043 to 0.0040) | cleaning works | -0.09 |
 | 2 | 0.1 | Hash baseline | 0.051 | 1.000 | 0.105 | 65.0 | 0.0 | 0.0032 (0.0002 to 0.0062) | cleaning works | 1.01 |
 | 2 | 0.1 | SelfClean representation | 0.026 | 0.254 | 0.051 | 130.0 | 96.8 | 0.0005 (-0.0042 to 0.0052) | cleaning works | 0.16 |
 | 2 | 0.25 | Hash baseline | 0.053 | 1.000 | 0.161 | 167.6 | 0.0 | 0.0077 (0.0016 to 0.0137) | inconclusive | 1.04 |
 | 2 | 0.25 | SelfClean representation | 0.025 | 0.461 | 0.106 | 171.2 | 92.0 | 0.0075 (0.0022 to 0.0127) | inconclusive | 1.02 |
-| 3 | 0.01 | Hash baseline | 0.000 | n/a | 0.001 | 0.0 | 0.0 | -0.0005 (-0.0030 to 0.0021) | cleaning works | n/a |
-| 3 | 0.01 | pHash + ImageNet features | 0.000 | n/a | 0.002 | 0.0 | 0.0 | 0.0003 (-0.0049 to 0.0054) | cleaning works | n/a |
-| 3 | 0.01 | SelfClean representation | 0.007 | 0.009 | 0.004 | 98.9 | 98.0 | -0.0010 (-0.0036 to 0.0016) | cleaning works | n/a |
-| 3 | 0.01 | fastdup representation | 0.038 | 0.053 | 0.018 | 89.2 | 84.4 | 0.0003 (-0.0047 to 0.0053) | cleaning works | n/a |
-| 3 | 0.01 | CleanVision | 0.000 | n/a | 0.001 | 0.0 | 0.0 | 0.0003 (-0.0049 to 0.0054) | cleaning works | n/a |
-| 3 | 0.01 | Siamese patient linker | 0.320 | 0.202 | 0.230 | 202.6 | 161.6 | 0.0000 (-0.0041 to 0.0041) | cleaning works | n/a |
-| 3 | 0.01 | CleanVision (default) | 0.000 | n/a | 0.001 | 0.0 | 0.0 | 0.0003 (-0.0049 to 0.0054) | cleaning works | n/a |
-| 3 | 0.01 | fastdup representation (default) | 0.194 | 0.003 | 0.018 | 8294.6 | 8269.8 | -0.0052 (-0.0110 to 0.0006) | cleaning works | n/a |
-| 3 | 0.05 | Hash baseline | 0.000 | 1.000 | 0.007 | 0.2 | 0.0 | 0.0002 (-0.0018 to 0.0022) | cleaning works | n/a |
-| 3 | 0.05 | pHash + ImageNet features | 0.001 | 1.000 | 0.010 | 0.4 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | n/a |
-| 3 | 0.05 | SelfClean representation | 0.009 | 0.054 | 0.014 | 103.0 | 97.4 | -0.0002 (-0.0022 to 0.0018) | cleaning works | n/a |
-| 3 | 0.05 | fastdup representation | 0.026 | 0.165 | 0.028 | 100.4 | 83.6 | 0.0002 (-0.0049 to 0.0053) | cleaning works | n/a |
-| 3 | 0.05 | CleanVision | 0.001 | 1.000 | 0.005 | 0.4 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | n/a |
-| 3 | 0.05 | Siamese patient linker | 0.315 | 0.556 | 0.376 | 361.6 | 160.6 | -0.0001 (-0.0052 to 0.0051) | cleaning works | n/a |
-| 3 | 0.05 | CleanVision (default) | 0.001 | 1.000 | 0.005 | 0.4 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | n/a |
-| 3 | 0.05 | fastdup representation (default) | 0.181 | 0.014 | 0.028 | 8327.0 | 8211.8 | -0.0055 (-0.0113 to 0.0002) | cleaning works | n/a |
-| 3 | 0.1 | Hash baseline | 0.000 | 1.000 | 0.014 | 0.3 | 0.0 | -0.0002 (-0.0022 to 0.0017) | cleaning works | n/a |
-| 3 | 0.1 | pHash + ImageNet features | 0.000 | 1.000 | 0.019 | 0.6 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | n/a |
-| 3 | 0.1 | SelfClean representation | 0.009 | 0.101 | 0.026 | 108.0 | 97.0 | 0.0001 (-0.0022 to 0.0024) | cleaning works | n/a |
-| 3 | 0.1 | fastdup representation | 0.027 | 0.293 | 0.043 | 117.0 | 82.4 | 0.0006 (-0.0021 to 0.0033) | cleaning works | n/a |
-| 3 | 0.1 | CleanVision | 0.000 | 1.000 | 0.010 | 0.6 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | n/a |
-| 3 | 0.1 | Siamese patient linker | 0.312 | 0.714 | 0.456 | 558.0 | 159.2 | -0.0007 (-0.0039 to 0.0025) | cleaning works | n/a |
-| 3 | 0.1 | CleanVision (default) | 0.000 | 1.000 | 0.010 | 0.6 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | n/a |
-| 3 | 0.1 | fastdup representation (default) | 0.184 | 0.028 | 0.043 | 8371.6 | 8136.2 | -0.0023 (-0.0059 to 0.0014) | cleaning works | n/a |
-| 3 | 0.25 | Hash baseline | 0.000 | 1.000 | 0.036 | 1.1 | 0.0 | 0.0010 (-0.0013 to 0.0034) | cleaning works | n/a |
-| 3 | 0.25 | pHash + ImageNet features | 0.000 | 1.000 | 0.047 | 1.2 | 0.0 | 0.0022 (-0.0016 to 0.0059) | cleaning works | n/a |
-| 3 | 0.25 | SelfClean representation | 0.009 | 0.231 | 0.062 | 122.7 | 94.2 | 0.0008 (-0.0011 to 0.0027) | cleaning works | n/a |
-| 3 | 0.25 | fastdup representation | 0.023 | 0.485 | 0.081 | 154.0 | 79.0 | 0.0037 (0.0001 to 0.0074) | cleaning works | n/a |
-| 3 | 0.25 | CleanVision | 0.000 | 1.000 | 0.024 | 1.2 | 0.0 | 0.0022 (-0.0016 to 0.0059) | cleaning works | n/a |
-| 3 | 0.25 | Siamese patient linker | 0.319 | 0.867 | 0.580 | 1174.2 | 156.4 | 0.0006 (-0.0062 to 0.0074) | cleaning works | n/a |
-| 3 | 0.25 | CleanVision (default) | 0.000 | 1.000 | 0.024 | 1.2 | 0.0 | 0.0022 (-0.0016 to 0.0059) | cleaning works | n/a |
-| 3 | 0.25 | fastdup representation (default) | 0.184 | 0.069 | 0.081 | 8495.2 | 7906.4 | -0.0012 (-0.0066 to 0.0042) | cleaning works | n/a |
+| 3 | 0.01 | Hash baseline | 0.000 | n/a | 0.001 | 0.0 | 0.0 | -0.0005 (-0.0030 to 0.0021) | cleaning works | 1.00 |
+| 3 | 0.01 | pHash + ImageNet features | 0.000 | n/a | 0.002 | 0.0 | 0.0 | 0.0003 (-0.0049 to 0.0054) | cleaning works | -0.55 |
+| 3 | 0.01 | SelfClean representation | 0.007 | 0.009 | 0.004 | 98.9 | 98.0 | -0.0010 (-0.0036 to 0.0016) | cleaning works | 2.06 |
+| 3 | 0.01 | fastdup representation | 0.038 | 0.053 | 0.018 | 89.2 | 84.4 | 0.0003 (-0.0047 to 0.0053) | cleaning works | -0.57 |
+| 3 | 0.01 | CleanVision | 0.000 | n/a | 0.001 | 0.0 | 0.0 | 0.0003 (-0.0049 to 0.0054) | cleaning works | -0.55 |
+| 3 | 0.01 | Siamese patient linker | 0.320 | 0.202 | 0.230 | 202.6 | 161.6 | 0.0000 (-0.0041 to 0.0041) | cleaning works | -0.05 |
+| 3 | 0.01 | CleanVision (default) | 0.000 | n/a | 0.001 | 0.0 | 0.0 | 0.0003 (-0.0049 to 0.0054) | cleaning works | -0.55 |
+| 3 | 0.01 | fastdup representation (default) | 0.194 | 0.003 | 0.018 | 8294.6 | 8269.8 | -0.0052 (-0.0110 to 0.0006) | cleaning works | 10.65 |
+| 3 | 0.05 | Hash baseline | 0.000 | 1.000 | 0.007 | 0.2 | 0.0 | 0.0002 (-0.0018 to 0.0022) | cleaning works | -0.90 |
+| 3 | 0.05 | pHash + ImageNet features | 0.001 | 1.000 | 0.010 | 0.4 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | 0.34 |
+| 3 | 0.05 | SelfClean representation | 0.009 | 0.054 | 0.014 | 103.0 | 97.4 | -0.0002 (-0.0022 to 0.0018) | cleaning works | 0.96 |
+| 3 | 0.05 | fastdup representation | 0.026 | 0.165 | 0.028 | 100.4 | 83.6 | 0.0002 (-0.0049 to 0.0053) | cleaning works | -0.79 |
+| 3 | 0.05 | CleanVision | 0.001 | 1.000 | 0.005 | 0.4 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | 0.34 |
+| 3 | 0.05 | Siamese patient linker | 0.315 | 0.556 | 0.376 | 361.6 | 160.6 | -0.0001 (-0.0052 to 0.0051) | cleaning works | 0.23 |
+| 3 | 0.05 | CleanVision (default) | 0.001 | 1.000 | 0.005 | 0.4 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | 0.34 |
+| 3 | 0.05 | fastdup representation (default) | 0.181 | 0.014 | 0.028 | 8327.0 | 8211.8 | -0.0055 (-0.0113 to 0.0002) | cleaning works | 24.50 |
+| 3 | 0.1 | Hash baseline | 0.000 | 1.000 | 0.014 | 0.3 | 0.0 | -0.0002 (-0.0022 to 0.0017) | cleaning works | -4.00 |
+| 3 | 0.1 | pHash + ImageNet features | 0.000 | 1.000 | 0.019 | 0.6 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | -2.14 |
+| 3 | 0.1 | SelfClean representation | 0.009 | 0.101 | 0.026 | 108.0 | 97.0 | 0.0001 (-0.0022 to 0.0024) | cleaning works | 1.79 |
+| 3 | 0.1 | fastdup representation | 0.027 | 0.293 | 0.043 | 117.0 | 82.4 | 0.0006 (-0.0021 to 0.0033) | cleaning works | 10.86 |
+| 3 | 0.1 | CleanVision | 0.000 | 1.000 | 0.010 | 0.6 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | -2.14 |
+| 3 | 0.1 | Siamese patient linker | 0.312 | 0.714 | 0.456 | 558.0 | 159.2 | -0.0007 (-0.0039 to 0.0025) | cleaning works | -12.07 |
+| 3 | 0.1 | CleanVision (default) | 0.000 | 1.000 | 0.010 | 0.6 | 0.0 | -0.0001 (-0.0036 to 0.0034) | cleaning works | -2.14 |
+| 3 | 0.1 | fastdup representation (default) | 0.184 | 0.028 | 0.043 | 8371.6 | 8136.2 | -0.0023 (-0.0059 to 0.0014) | cleaning works | -40.98 |
+| 3 | 0.25 | Hash baseline | 0.000 | 1.000 | 0.036 | 1.1 | 0.0 | 0.0010 (-0.0013 to 0.0034) | cleaning works | 0.88 |
+| 3 | 0.25 | pHash + ImageNet features | 0.000 | 1.000 | 0.047 | 1.2 | 0.0 | 0.0022 (-0.0016 to 0.0059) | cleaning works | 1.89 |
+| 3 | 0.25 | SelfClean representation | 0.009 | 0.231 | 0.062 | 122.7 | 94.2 | 0.0008 (-0.0011 to 0.0027) | cleaning works | 0.67 |
+| 3 | 0.25 | fastdup representation | 0.023 | 0.485 | 0.081 | 154.0 | 79.0 | 0.0037 (0.0001 to 0.0074) | cleaning works | 3.23 |
+| 3 | 0.25 | CleanVision | 0.000 | 1.000 | 0.024 | 1.2 | 0.0 | 0.0022 (-0.0016 to 0.0059) | cleaning works | 1.89 |
+| 3 | 0.25 | Siamese patient linker | 0.319 | 0.867 | 0.580 | 1174.2 | 156.4 | 0.0006 (-0.0062 to 0.0074) | cleaning works | 0.49 |
+| 3 | 0.25 | CleanVision (default) | 0.000 | 1.000 | 0.024 | 1.2 | 0.0 | 0.0022 (-0.0016 to 0.0059) | cleaning works | 1.89 |
+| 3 | 0.25 | fastdup representation (default) | 0.184 | 0.069 | 0.081 | 8495.2 | 7906.4 | -0.0012 (-0.0066 to 0.0042) | cleaning works | -1.05 |
 
-Retained fraction = residual / uncleaned inflation (prereg §6); shown only where |uncleaned| ≥ 0.002, otherwise the ratio is not interpretable.
+Retained fraction = residual / uncleaned inflation (prereg §6), for every cell; it is unstable and not interpretable where uncleaned inflation is close to zero (all NIH Type 3 cells; HAM10000 at 1% and 5%).
 
 ## S6n. NIH ChestX-ray14: operating-curve arm (Type 3, removal budget × k)
 
@@ -320,7 +320,9 @@ Retained fraction = residual / uncleaned inflation (prereg §6); shown only wher
 
 ## S7h. HAM10000: exposed subset, size and composition controls
 
-| Estimand | Cell | Exposure fraction | Labels used (index into eligible) | Estimate (95% CI) | δ class |
+Label indices: HAM10000 0 akiec, 1 bcc, 2 bkl, 3 df, 4 mel, 5 nv, 6 vasc (eligible: 0, 1, 2, 4, 5); NIH 0–13 in the dataset's finding order, 13 = hernia not eligible (eligible list in results.json).
+
+| Estimand | Cell | Exposure fraction | Labels used (index into the full label list) | Estimate (95% CI) | δ class |
 | --- | --- | --- | --- | --- | --- |
 | Exposed subset | t3|r0.05|none | 0.053 | [5] | 0.0391 (0.0113 to 0.0669) | inflation survives |
 | Exposed subset | t3|r0.05|hash_baseline | 0.053 | [5] | 0.0445 (0.0046 to 0.0843) | inconclusive |
@@ -346,7 +348,9 @@ Retained fraction = residual / uncleaned inflation (prereg §6); shown only wher
 
 ## S7n. NIH ChestX-ray14: exposed subset, size and composition controls
 
-| Estimand | Cell | Exposure fraction | Labels used (index into eligible) | Estimate (95% CI) | δ class |
+Label indices: HAM10000 0 akiec, 1 bcc, 2 bkl, 3 df, 4 mel, 5 nv, 6 vasc (eligible: 0, 1, 2, 4, 5); NIH 0–13 in the dataset's finding order, 13 = hernia not eligible (eligible list in results.json).
+
+| Estimand | Cell | Exposure fraction | Labels used (index into the full label list) | Estimate (95% CI) | δ class |
 | --- | --- | --- | --- | --- | --- |
 | Exposed subset | t3|r0.01|none | 0.019 | [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] | 0.0001 (-0.0050 to 0.0052) | cleaning works |
 | Exposed subset | t3|r0.01|hash_baseline | 0.019 | [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] | 0.0001 (-0.0050 to 0.0052) | cleaning works |
@@ -809,13 +813,209 @@ Cleanlab and random removal, each against the reference (NIH ChestX-ray14):
 
 ## S12. Descriptive (seed-mean differences, no interval): uncleaned Type 3 minus reference
 
-| Dataset | Rate | Seeds | Macro AUROC all labels | External primary | External sens. 1 | External sens. 2 |
+| Dataset | Rate | Seeds | Macro AUROC all labels | External primary | External sens. 1 | External sens. 2 | Cal. slope | Cal. intercept |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HAM10000 | 0.01 | 10 | 0.0015 | -0.0082 | -0.0081 | – | -0.0562 | -0.1015 |
+| HAM10000 | 0.05 | 10 | 0.0043 | 0.0004 | 0.0014 | – | -0.0787 | -0.0756 |
+| HAM10000 | 0.1 | 10 | 0.0049 | -0.0034 | -0.0031 | – | -0.0080 | 0.0127 |
+| HAM10000 | 0.25 | 10 | 0.0130 | -0.0088 | -0.0084 | – | -0.0787 | -0.1044 |
+| NIH ChestX-ray14 | 0.01 | 10 | 0.0002 | -0.0019 | -0.0019 | -0.0019 | 0.0014 | -0.0117 |
+| NIH ChestX-ray14 | 0.05 | 10 | 0.0001 | 0.0041 | 0.0041 | 0.0041 | -0.0050 | -0.0107 |
+| NIH ChestX-ray14 | 0.1 | 10 | 0.0000 | 0.0041 | 0.0041 | 0.0041 | 0.0204 | 0.0203 |
+| NIH ChestX-ray14 | 0.25 | 10 | 0.0008 | -0.0013 | -0.0013 | -0.0013 | 0.0300 | 0.0163 |
+
+Calibration slope and intercept differences were not computed by the frozen analysis code; the seed means here are descriptive. Subgroups appear in S10 only where every eligible label has at least 20 positives and 20 negatives in the subgroup (HAM10000 'unknown' age and 'vienna_dias' source, and NIH 'unknown' values, did not qualify).
+
+## M. Manuscript values (each rounded once from the logged value, at the precision printed in the paper)
+
+**Table 1 (manuscript).**
+
+| Type | Rate | HAM10000 exposure | HAM10000 inflation | NIH exposure | NIH inflation |
+| --- | --- | --- | --- | --- | --- |
+| 1 exact copy | 10% | 0.107 | 0.005 (-0.004 to 0.013) | 0.170 | 0.006 (0.002 to 0.011) |
+| 1 exact copy | 25% | 0.264 | 0.011 (0.005 to 0.017) | 0.359 | 0.015 (0.011 to 0.020) |
+| 2 perturbed copy | 10% | 0.107 | 0.003 (-0.006 to 0.012) | 0.170 | 0.003 (0.000 to 0.007) |
+| 2 perturbed copy | 25% | 0.264 | 0.006 (0.002 to 0.010) | 0.360 | 0.007 (0.004 to 0.011) |
+| 3 same lesion/patient | 1% | 0.011 | -0.001 (-0.005 to 0.004) | 0.019 | 0.000 (-0.003 to 0.002) |
+| 3 same lesion/patient | 5% | 0.053 | 0.003 (-0.001 to 0.007) | 0.082 | 0.000 (-0.002 to 0.002) |
+| 3 same lesion/patient | 10% | 0.107 | 0.004 (0.000 to 0.008) | 0.140 | 0.000 (-0.002 to 0.002) |
+| 3 same lesion/patient | 25% | 0.262 | 0.013 (0.008 to 0.017) | 0.255 | 0.001 (-0.001 to 0.004) |
+| 4 donor control | 10% | 0.000 | 0.002 (-0.002 to 0.006) | 0.000 | -0.001 (-0.003 to 0.002) |
+| 4 donor control | 25% | 0.000 | -0.002 (-0.007 to 0.002) | 0.000 | 0.000 (-0.002 to 0.003) |
+
+**Table 2 (manuscript).**
+
+| Detector | HAM10000 recall | HAM AP | HAM recall at 1 × k | NIH recall | NIH AP | NIH recall at 1 × k |
 | --- | --- | --- | --- | --- | --- | --- |
-| HAM10000 | 0.01 | 10 | 0.0015 | -0.0082 | -0.0081 | – |
-| HAM10000 | 0.05 | 10 | 0.0043 | 0.0004 | 0.0014 | – |
-| HAM10000 | 0.1 | 10 | 0.0049 | -0.0034 | -0.0031 | – |
-| HAM10000 | 0.25 | 10 | 0.0130 | -0.0088 | -0.0084 | – |
-| NIH ChestX-ray14 | 0.01 | 10 | 0.0002 | -0.0019 | -0.0019 | -0.0019 |
-| NIH ChestX-ray14 | 0.05 | 10 | 0.0001 | 0.0041 | 0.0041 | 0.0041 |
-| NIH ChestX-ray14 | 0.1 | 10 | 0.0000 | 0.0041 | 0.0041 | 0.0041 |
-| NIH ChestX-ray14 | 0.25 | 10 | 0.0008 | -0.0013 | -0.0013 | -0.0013 |
+| Hash baseline | 0.01 / 0.03 / 0.04 / 0.04 | 0.03 | 0.06 | 0.00 / 0.00 / 0.00 / 0.00 | 0.01 | 0.02 |
+| pHash + ImageNet features | 0.00 / 0.00 / 0.00 / 0.00 | 0.06 | 0.06 | 0.00 / 0.00 / 0.00 / 0.00 | 0.02 | 0.02 |
+| SelfClean representation | 0.01 / 0.00 / 0.01 / 0.00 | 0.05 | 0.04 | 0.01 / 0.01 / 0.01 / 0.01 | 0.03 | 0.04 |
+| fastdup representation | 0.10 / 0.11 / 0.10 / 0.09 | 0.14 | 0.15 | 0.04 / 0.03 / 0.03 / 0.02 | 0.04 | 0.06 |
+| CleanVision | 0.00 / 0.00 / 0.00 / 0.00 | 0.01 | 0.03 | 0.00 / 0.00 / 0.00 / 0.00 | 0.01 | 0.02 |
+| Siamese patient linker | 0.09 / 0.06 / 0.06 / 0.06 | 0.16 | 0.18 | 0.32 / 0.32 / 0.31 / 0.32 | 0.46 | 0.45 |
+
+| Quantity | Value |
+| --- | --- |
+| ham H1 0.1 (4 dp) | 0.0062 (0.0024 to 0.0100) |
+| ham H1 0.1 hier (4 dp) | 0.0026 to 0.0100 |
+| ham H1 0.25 (4 dp) | 0.0127 (0.0074 to 0.0180) |
+| ham H1 0.25 hier (4 dp) | 0.0080 to 0.0181 |
+| ham H1 descriptive 0.01 | 0.000 |
+| ham H1 descriptive 0.05 | 0.004 |
+| ham H1 10% upper (5 dp) | 0.00999 |
+| ham H1 p_iut | 0.002 |
+| ham H2 | -0.002 (-0.007 to 0.003), p = 0.191 |
+| ham H2 recall SelfClean/hash at 1k | 0.041 / 0.064 |
+| ham H2 calibrated descriptive | -0.001 |
+| ham H3 slope | 0.052 (-0.010 to 0.113), p = 0.039 |
+| ham H3 slope hier | 0.007 to 0.101 |
+| ham H3 pooled | 0.029 (0.008 to 0.049) |
+| ham H3 recall spread range | 0.13 to 0.33 |
+| ham H3b | 0.35 (-0.29 to 0.47), p = 0.82 |
+| ham exposed t3|r0.05|none | 0.039 (0.011 to 0.067); exposure 0.053; labels [5] |
+| ham exposed t3|r0.05|hash_baseline | 0.044 (0.005 to 0.084); exposure 0.053; labels [5] |
+| ham exposed t3|r0.05|selfclean | 0.046 (0.017 to 0.076); exposure 0.053; labels [5] |
+| ham exposed t3|r0.1|none | 0.050 (0.027 to 0.072); exposure 0.107; labels [2, 4, 5] |
+| ham exposed t3|r0.1|hash_baseline | 0.055 (0.030 to 0.080); exposure 0.107; labels [2, 4, 5] |
+| ham exposed t3|r0.1|selfclean | 0.061 (0.030 to 0.091); exposure 0.107; labels [2, 4, 5] |
+| ham exposed t3|r0.25|none | 0.038 (0.025 to 0.052); exposure 0.262; labels [0, 1, 2, 4, 5] |
+| ham exposed t3|r0.25|hash_baseline | 0.039 (0.026 to 0.053); exposure 0.262; labels [0, 1, 2, 4, 5] |
+| ham exposed t3|r0.25|selfclean | 0.039 (0.024 to 0.054); exposure 0.262; labels [0, 1, 2, 4, 5] |
+| ham size-adjusted t3|r0.01|hash_baseline | -0.001 (-0.004 to 0.003) |
+| ham size-adjusted t3|r0.01|selfclean | 0.000 (-0.005 to 0.004) |
+| ham size-adjusted t3|r0.05|hash_baseline | 0.003 (0.000 to 0.007) |
+| ham size-adjusted t3|r0.05|selfclean | 0.004 (0.000 to 0.009) |
+| ham size-adjusted t3|r0.1|hash_baseline | 0.005 (0.001 to 0.010) |
+| ham size-adjusted t3|r0.1|selfclean | 0.006 (0.001 to 0.010) |
+| ham size-adjusted t3|r0.25|hash_baseline | 0.013 (0.007 to 0.019) |
+| ham size-adjusted t3|r0.25|selfclean | 0.014 (0.008 to 0.019) |
+| ham composition-adjusted t3|r0.1|none | 0.002 (-0.001 to 0.005) |
+| ham composition-adjusted t3|r0.1|hash_baseline | 0.004 (0.000 to 0.008) |
+| ham composition-adjusted t3|r0.25|none | 0.015 (0.009 to 0.022) |
+| ham composition-adjusted t3|r0.25|hash_baseline | 0.015 (0.008 to 0.022) |
+| ham cleanlab@0.5k 0.1 vs reference | 0.006 (0.000 to 0.012) |
+| ham random@0.5k 0.1 vs reference | 0.006 (0.000 to 0.011) |
+| ham cleanlab@1k 0.1 vs reference | -0.003 (-0.010 to 0.005) |
+| ham random@1k 0.1 vs reference | 0.001 (-0.005 to 0.007) |
+| ham cleanlab@2k 0.1 vs reference | 0.001 (-0.007 to 0.008) |
+| ham random@2k 0.1 vs reference | 0.004 (-0.002 to 0.010) |
+| ham cleanlab@0.5k 0.25 vs reference | 0.005 (-0.003 to 0.013) |
+| ham random@0.5k 0.25 vs reference | 0.010 (0.001 to 0.019) |
+| ham cleanlab@1k 0.25 vs reference | 0.000 (-0.009 to 0.010) |
+| ham random@1k 0.25 vs reference | 0.009 (0.000 to 0.018) |
+| ham cleanlab@2k 0.25 vs reference | -0.005 (-0.014 to 0.003) |
+| ham random@2k 0.25 vs reference | 0.005 (-0.004 to 0.015) |
+| ham cleanlab−random r0.1|m0.5 equivalent | yes |
+| ham cleanlab−random r0.1|m1 equivalent | yes |
+| ham cleanlab−random r0.1|m2 equivalent | yes |
+| ham cleanlab−random r0.25|m0.5 equivalent | no |
+| ham cleanlab−random r0.25|m1 equivalent | no |
+| ham cleanlab−random r0.25|m2 equivalent | no |
+| ham calibration t3|r0.1|hash_baseline | ECE 0.0029 (-0.0026 to 0.0084); Brier -0.0022 (-0.0041 to -0.0004) |
+| ham calibration t3|r0.25|none | ECE -0.0002 (-0.0050 to 0.0046); Brier -0.0060 (-0.0093 to -0.0028) |
+| ham calibration t3|r0.25|hash_baseline | ECE 0.0010 (-0.0038 to 0.0057); Brier -0.0049 (-0.0078 to -0.0020) |
+| ham Type 1 recall hash_baseline (1/5/10/25%) | 1.00 / 1.00 / 1.00 / 1.00 |
+| ham Type 2 recall hash_baseline (1/5/10/25%) | 0.41 / 0.40 / 0.40 / 0.40 |
+| ham Type 1 recall selfclean (1/5/10/25%) | 1.00 / 1.00 / 1.00 / 1.00 |
+| ham Type 2 recall selfclean (1/5/10/25%) | 0.01 / 0.02 / 0.01 / 0.01 |
+| ham T3 10% hash_baseline precision/flagged/clean | 0.11 / 59.5 / 52.9 |
+| ham T3 10% phash_embedding precision/flagged/clean | n/a / 0.0 / 0.0 |
+| ham T3 10% selfclean precision/flagged/clean | 1.00 / 1.0 / 0.0 |
+| ham T3 10% fastdup precision/flagged/clean | 0.41 / 38.4 / 22.4 |
+| ham T3 10% cleanvision precision/flagged/clean | n/a / 0.0 / 0.0 |
+| ham T3 10% linker precision/flagged/clean | 0.48 / 19.0 / 9.8 |
+| ham T3 10% fastdup@default precision/flagged/clean | 0.28 / 64.0 / 46.2 |
+| ham T3 0.1 max recall at 1k (excl. linker) | 0.15 |
+| ham T3 0.1 max AP (excl. linker) | 0.14 |
+| ham T3 0.1 linker recall cal / 1k / AP | 0.06 / 0.18 / 0.16 |
+| ham retained fraction hash 0.1 | 1.50 |
+| ham T3 0.25 max recall at 1k (excl. linker) | 0.18 |
+| ham T3 0.25 max AP (excl. linker) | 0.19 |
+| ham T3 0.25 linker recall cal / 1k / AP | 0.06 / 0.31 / 0.29 |
+| ham retained fraction hash 0.25 | 0.99 |
+| ham H5 max |90% bound| | 0.020 |
+| ham Jaccard max (pairs not both hash-type) | 0.20 |
+| ham Jaccard hash-type pairs (min–max) | 0.00–1.00 |
+| nih H1 0.1 (4 dp) | -0.0002 (-0.0022 to 0.0017) |
+| nih H1 0.1 hier (4 dp) | -0.0022 to 0.0018 |
+| nih H1 0.25 (4 dp) | 0.0010 (-0.0013 to 0.0034) |
+| nih H1 0.25 hier (4 dp) | -0.0012 to 0.0032 |
+| nih H1 descriptive 0.01 | 0.000 |
+| nih H1 descriptive 0.05 | 0.000 |
+| nih H1 10% upper (5 dp) | 0.00174 |
+| nih H1 p_iut | 0.598 |
+| nih H2 | 0.000 (-0.002 to 0.002), p = 0.625 |
+| nih H2 recall SelfClean/hash at 1k | 0.041 / 0.020 |
+| nih H2 calibrated descriptive | 0.000 |
+| nih H3 slope | 0.003 (-0.008 to 0.014), p = 0.235 |
+| nih H3 slope hier | -0.006 to 0.012 |
+| nih H3 pooled | -0.001 (-0.010 to 0.009) |
+| nih H3 recall spread range | 0.33 to 0.58 |
+| nih H3b | -0.01 (-0.12 to 0.14), p = 0.59 |
+| nih exposed t3|r0.01|none | 0.000 (-0.005 to 0.005); exposure 0.019; labels [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] |
+| nih exposed t3|r0.01|hash_baseline | 0.000 (-0.005 to 0.005); exposure 0.019; labels [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] |
+| nih exposed t3|r0.01|selfclean | -0.001 (-0.007 to 0.005); exposure 0.019; labels [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] |
+| nih exposed t3|r0.05|none | -0.001 (-0.004 to 0.002); exposure 0.082; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.05|hash_baseline | 0.000 (-0.003 to 0.003); exposure 0.082; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.05|selfclean | 0.000 (-0.004 to 0.003); exposure 0.082; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.1|none | 0.001 (-0.002 to 0.005); exposure 0.140; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.1|hash_baseline | 0.001 (-0.003 to 0.004); exposure 0.140; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.1|selfclean | 0.001 (-0.003 to 0.005); exposure 0.140; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.25|none | 0.002 (-0.001 to 0.005); exposure 0.255; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.25|hash_baseline | 0.002 (-0.001 to 0.005); exposure 0.255; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih exposed t3|r0.25|selfclean | 0.001 (-0.001 to 0.004); exposure 0.255; labels [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] |
+| nih size-adjusted t3|r0.01|hash_baseline | 0.000 (-0.003 to 0.002) |
+| nih size-adjusted t3|r0.01|selfclean | 0.000 (-0.003 to 0.003) |
+| nih size-adjusted t3|r0.05|hash_baseline | 0.000 (-0.002 to 0.002) |
+| nih size-adjusted t3|r0.05|selfclean | 0.001 (-0.001 to 0.004) |
+| nih size-adjusted t3|r0.1|hash_baseline | -0.001 (-0.003 to 0.002) |
+| nih size-adjusted t3|r0.1|selfclean | 0.002 (0.000 to 0.004) |
+| nih size-adjusted t3|r0.25|hash_baseline | 0.001 (-0.001 to 0.003) |
+| nih size-adjusted t3|r0.25|selfclean | 0.001 (-0.001 to 0.004) |
+| nih composition-adjusted t3|r0.1|none | 0.001 (-0.001 to 0.003) |
+| nih composition-adjusted t3|r0.1|hash_baseline | 0.000 (-0.001 to 0.002) |
+| nih composition-adjusted t3|r0.25|none | 0.001 (-0.001 to 0.003) |
+| nih composition-adjusted t3|r0.25|hash_baseline | 0.001 (-0.002 to 0.003) |
+| nih cleanlab@0.5k 0.1 vs reference | 0.000 (-0.005 to 0.005) |
+| nih random@0.5k 0.1 vs reference | -0.001 (-0.004 to 0.003) |
+| nih cleanlab@1k 0.1 vs reference | -0.002 (-0.006 to 0.001) |
+| nih random@1k 0.1 vs reference | 0.001 (-0.004 to 0.005) |
+| nih cleanlab@2k 0.1 vs reference | -0.005 (-0.008 to -0.002) |
+| nih random@2k 0.1 vs reference | -0.001 (-0.005 to 0.003) |
+| nih cleanlab@0.5k 0.25 vs reference | 0.000 (-0.004 to 0.004) |
+| nih random@0.5k 0.25 vs reference | 0.002 (-0.002 to 0.006) |
+| nih cleanlab@1k 0.25 vs reference | -0.007 (-0.011 to -0.003) |
+| nih random@1k 0.25 vs reference | -0.001 (-0.005 to 0.003) |
+| nih cleanlab@2k 0.25 vs reference | -0.013 (-0.019 to -0.007) |
+| nih random@2k 0.25 vs reference | -0.001 (-0.005 to 0.003) |
+| nih cleanlab−random r0.1|m0.5 equivalent | yes |
+| nih cleanlab−random r0.1|m1 equivalent | yes |
+| nih cleanlab−random r0.1|m2 equivalent | yes |
+| nih cleanlab−random r0.25|m0.5 equivalent | yes |
+| nih cleanlab−random r0.25|m1 equivalent | yes |
+| nih cleanlab−random r0.25|m2 equivalent | no |
+| nih calibration t3|r0.1|hash_baseline | ECE 0.0001 (-0.0014 to 0.0016); Brier 0.0000 (-0.0002 to 0.0002) |
+| nih calibration t3|r0.25|none | ECE -0.0008 (-0.0022 to 0.0006); Brier -0.0002 (-0.0004 to 0.0001) |
+| nih calibration t3|r0.25|hash_baseline | ECE 0.0003 (-0.0016 to 0.0022); Brier 0.0000 (-0.0003 to 0.0002) |
+| nih Type 1 recall hash_baseline (1/5/10/25%) | 1.00 / 1.00 / 1.00 / 1.00 |
+| nih Type 2 recall hash_baseline (1/5/10/25%) | 0.05 / 0.05 / 0.05 / 0.05 |
+| nih Type 1 recall selfclean (1/5/10/25%) | 1.00 / 1.00 / 1.00 / 1.00 |
+| nih Type 2 recall selfclean (1/5/10/25%) | 0.03 / 0.02 / 0.03 / 0.02 |
+| nih T3 10% hash_baseline precision/flagged/clean | 1.00 / 0.3 / 0.0 |
+| nih T3 10% phash_embedding precision/flagged/clean | 1.00 / 0.6 / 0.0 |
+| nih T3 10% selfclean precision/flagged/clean | 0.10 / 108.0 / 97.0 |
+| nih T3 10% fastdup precision/flagged/clean | 0.29 / 117.0 / 82.4 |
+| nih T3 10% cleanvision precision/flagged/clean | 1.00 / 0.6 / 0.0 |
+| nih T3 10% linker precision/flagged/clean | 0.71 / 558.0 / 159.2 |
+| nih T3 10% fastdup@default precision/flagged/clean | 0.03 / 8371.6 / 8136.2 |
+| nih T3 0.1 max recall at 1k (excl. linker) | 0.06 |
+| nih T3 0.1 max AP (excl. linker) | 0.04 |
+| nih T3 0.1 linker recall cal / 1k / AP | 0.31 / 0.45 / 0.46 |
+| nih retained fraction hash 0.1 | -4.00 |
+| nih T3 0.25 max recall at 1k (excl. linker) | 0.09 |
+| nih T3 0.25 max AP (excl. linker) | 0.08 |
+| nih T3 0.25 linker recall cal / 1k / AP | 0.32 / 0.55 / 0.58 |
+| nih retained fraction hash 0.25 | 0.88 |
+| nih H5 max |90% bound| | 0.015 |
+| nih Jaccard max (pairs not both hash-type) | 0.05 |
+| nih Jaccard hash-type pairs (min–max) | 1.00–1.00 |
