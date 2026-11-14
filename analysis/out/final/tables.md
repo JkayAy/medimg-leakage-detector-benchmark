@@ -4,10 +4,29 @@ Estimates are macro AUROC differences on T (cleaned or leaky minus reference), m
 
 ## S1. Runs, partitions and reference models (10 seeds, mean and range)
 
-| Dataset | Runs | Reused | Reference run IDs | T images | T groups | P images | Train | Train excluded | Validation | Calib-T | Calib-P | Reference macro AUROC (eligible) | Macro AUROC (all labels) | External primary | External sens. 1 | External sens. 2 | ECE | Brier | Cal. slope | Cal. intercept | Linker val. verification AUROC |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| HAM10000 | 760 | 115 | P3-20261111-001 … P3-20261112-249 | 1606 | 1494 | 400 | 6004 | 0 | 1006 | 805 | 194 | 0.952 (0.948–0.955) | 0.956 (0.947–0.963) | 0.609 (0.588–0.635) | 0.607 (0.586–0.634) | – | 0.026 | 0.044 | 0.83 | -0.08 | 0.9985 (epoch 10) |
-| NIH ChestX-ray14 | 760 | 113 | P3-20261112-049 … P3-20261113-073 | 12768 | 6162 | 8195 | 68664 | 4 | 12079 | 6348 | 4062 | 0.833 (0.831–0.835) | 0.839 (0.836–0.841) | 0.808 (0.780–0.823) | 0.808 (0.780–0.823) | 0.808 (0.780–0.823) | 0.009 | 0.039 | 0.90 | -0.20 | 0.9981 (epoch 10) |
+| Quantity | HAM10000 | NIH ChestX-ray14 |
+| --- | --- | --- |
+| Runs | 760 | 760 |
+| Reused | 115 | 113 |
+| Reference run IDs | P3-20261111-001 … P3-20261112-249 | P3-20261112-049 … P3-20261113-073 |
+| T images | 1606 | 12768 |
+| T groups | 1494 | 6162 |
+| P images | 400 | 8195 |
+| Train | 6004 | 68664 |
+| Train excluded | 0 | 4 |
+| Validation | 1006 | 12079 |
+| Calib-T | 805 | 6348 |
+| Calib-P | 194 | 4062 |
+| Reference macro AUROC (eligible) | 0.952 (0.948–0.955) | 0.833 (0.831–0.835) |
+| Macro AUROC (all labels) | 0.956 (0.947–0.963) | 0.839 (0.836–0.841) |
+| External primary | 0.609 (0.588–0.635) | 0.808 (0.780–0.823) |
+| External sens. 1 | 0.607 (0.586–0.634) | 0.808 (0.780–0.823) |
+| External sens. 2 | – | 0.808 (0.780–0.823) |
+| ECE | 0.026 | 0.009 |
+| Brier | 0.044 | 0.039 |
+| Cal. slope | 0.83 | 0.90 |
+| Cal. intercept | -0.08 | -0.20 |
+| Linker val. verification AUROC | 0.9985 (epoch 10) | 0.9981 (epoch 10) |
 
 External primary: PAD-UFES-20 (SCC excluded) / CheXpert U-Ignore. Sens. 1: PAD SCC→akiec / CheXpert U-Ones. Sens. 2: CheXpert U-Zeros. Linker validation pairs use random different-group negatives (easy-case check).
 

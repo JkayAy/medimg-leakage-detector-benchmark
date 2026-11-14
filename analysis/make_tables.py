@@ -180,10 +180,11 @@ def main() -> None:
                      r(st.mean(f("ece"))), r(st.mean(f("brier"))), r(st.mean(f("slope")), 2), r(st.mean(f("intercept")), 2),
                      f"{r(best['val_verification_auroc'], 4)} (epoch {best['epoch']})"])
     o.append("## S1. Runs, partitions and reference models (10 seeds, mean and range)\n")
-    o.append(table(["Dataset", "Runs", "Reused", "Reference run IDs", "T images", "T groups", "P images", "Train",
-                    "Train excluded", "Validation", "Calib-T", "Calib-P", "Reference macro AUROC (eligible)", "Macro AUROC (all labels)",
-                    "External primary", "External sens. 1", "External sens. 2", "ECE", "Brier", "Cal. slope",
-                    "Cal. intercept", "Linker val. verification AUROC"], rows))
+    head = ["Dataset", "Runs", "Reused", "Reference run IDs", "T images", "T groups", "P images", "Train",
+            "Train excluded", "Validation", "Calib-T", "Calib-P", "Reference macro AUROC (eligible)", "Macro AUROC (all labels)",
+            "External primary", "External sens. 1", "External sens. 2", "ECE", "Brier", "Cal. slope",
+            "Cal. intercept", "Linker val. verification AUROC"]
+    o.append(table(["Quantity"] + [row[0] for row in rows], [[h] + [row[i] for row in rows] for i, h in enumerate(head) if i > 0]))
     o.append("External primary: PAD-UFES-20 (SCC excluded) / CheXpert U-Ignore. Sens. 1: PAD SCC→akiec / CheXpert U-Ones. "
              "Sens. 2: CheXpert U-Zeros. Linker validation pairs use random different-group negatives (easy-case check).\n")
 
