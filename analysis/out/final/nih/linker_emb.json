@@ -1,0 +1,76 @@
+{
+  "items": 128715,
+  "dim": 128,
+  "train_groups": 8040,
+  "config": {
+    "epochs": 10,
+    "patience": 3,
+    "groups_per_batch": 32,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "temperature": 0.1,
+    "dim": 128,
+    "pretrained": true,
+    "workers": 8,
+    "seed": 0
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 1.5081275350069145,
+      "val_verification_auroc": 0.9866479849254638
+    },
+    {
+      "epoch": 2,
+      "loss": 0.7274022075047056,
+      "val_verification_auroc": 0.9942892646761
+    },
+    {
+      "epoch": 3,
+      "loss": 0.5237613123251622,
+      "val_verification_auroc": 0.9953392871294103
+    },
+    {
+      "epoch": 4,
+      "loss": 0.42819652293782784,
+      "val_verification_auroc": 0.9964960728719985
+    },
+    {
+      "epoch": 5,
+      "loss": 0.346592038276186,
+      "val_verification_auroc": 0.9969500920145462
+    },
+    {
+      "epoch": 6,
+      "loss": 0.310922989005824,
+      "val_verification_auroc": 0.9975989266437144
+    },
+    {
+      "epoch": 7,
+      "loss": 0.27418402045134055,
+      "val_verification_auroc": 0.9968488319876022
+    },
+    {
+      "epoch": 8,
+      "loss": 0.2660195050961468,
+      "val_verification_auroc": 0.997944531518284
+    },
+    {
+      "epoch": 9,
+      "loss": 0.23956008659178518,
+      "val_verification_auroc": 0.997978101418521
+    },
+    {
+      "epoch": 10,
+      "loss": 0.22515802818584252,
+      "val_verification_auroc": 0.9980749588355977
+    },
+    {
+      "selected_epoch": 10,
+      "val_verification_auroc": 0.9980749588355977
+    }
+  ],
+  "split_hash": "552565113b430c16621a18e28bc21a707710c90443bd4ee155215498b76737fc",
+  "fit_seconds": 551.4,
+  "keys_sha256": "867caf28560af917c9badaeb802e8e3e72729a1d1a14d3a033e2cfcc5090fcae"
+}

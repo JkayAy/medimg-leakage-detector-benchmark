@@ -1,0 +1,18 @@
+{
+  "threshold": 1.0,
+  "precision": 1.0,
+  "recall": 0.3459317585301837,
+  "flagged": 659,
+  "rule": "max recall s.t. precision >= 0.9",
+  "flag": false,
+  "calib_rate": 0.1,
+  "calib_types": [
+    1,
+    2,
+    3
+  ],
+  "calib_positives": 1905,
+  "calib_negatives": 68664,
+  "calib_ap": 0.40698177708118743,
+  "detector": "hash_baseline"
+}

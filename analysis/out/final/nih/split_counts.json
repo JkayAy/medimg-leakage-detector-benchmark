@@ -1,0 +1,15 @@
+{
+  "train": 68664,
+  "val": 12079,
+  "calib_T": 6348,
+  "calib_P": 4062,
+  "test_T": 12768,
+  "test_P": 8195,
+  "train_excluded": 4,
+  "groups": {
+    "train": 18483,
+    "val": 3080,
+    "calib": 3080,
+    "test": 6162
+  }
+}
