@@ -205,7 +205,7 @@ Hashing and SelfClean removed exact copies of test images, but at their calibrat
 
 **Competing interests.** The author declares no competing interests.
 
-**Ethics approval.** This study used only public, de-identified datasets released for research; no new data were collected from human participants. Ethics approval was not required under the datasets' terms of use. [Author to confirm against JIIM policy.]
+**Ethics approval.** Not applicable. This was a retrospective analysis of publicly available, de-identified datasets released for research use; no new data were collected, the author had no access to identifying information, and no human participants were recruited. Ethics committee approval was therefore not sought.
 
 **Consent to participate and consent to publish.** Not applicable (public de-identified data; no identifiable images are shown).
 
@@ -217,7 +217,7 @@ Hashing and SelfClean removed exact copies of test images, but at their calibrat
 
 **Author contributions.** A.K. conceived and designed the study, wrote the pre-registration, ran the experiments, analysed the results and wrote the manuscript.
 
-**Acknowledgements.** The author acknowledges the NIH Clinical Center for providing the ChestX-ray14 dataset. [Author to complete.]
+**Acknowledgements.** The author thanks the NIH Clinical Center for providing the ChestX-ray14 dataset; the creators of HAM10000, PAD-UFES-20 and CheXpert for making their data available for research; and the developers of the open-source tools evaluated here.
 
 # References
 
