@@ -211,7 +211,7 @@ Hashing and SelfClean removed exact copies of test images, but at their calibrat
 
 **Data availability.** NIH ChestX-ray14 is available from the NIH Clinical Center; HAM10000 from Harvard Dataverse (https://doi.org/10.7910/DVN/DBW86T); PAD-UFES-20 from Mendeley Data (https://doi.org/10.17632/zr7vgbcyr2.1); and CheXpert validation and test images and labels from Stanford AIMI under its research use agreement. No CheXpert images, derived images or split lists are shared; the code regenerates them from the original files. Run logs, the frozen pre-registration, the analysis output and the scripts that generate every table are in the code repository.
 
-**Code availability.** All code needed to reproduce the experiments (split generation, leakage injection, detector scoring, training, evaluation, analysis and table generation) is available at [public repository URL and archived DOI, to be added before submission] under the Apache License 2.0.
+**Code availability.** All code needed to reproduce the experiments (split generation, leakage injection, detector scoring, training, evaluation, analysis and table generation) is available at https://github.com/JkayAy/medimg-leakage-detector-benchmark under the Apache License 2.0; the version used for this article (v1.0) is archived at Zenodo, https://doi.org/10.5281/zenodo.25297747.
 
 **Commercial use.** HAM10000 is licensed for non-commercial use only (CC BY-NC 4.0) and CheXpert under a research use agreement, so models trained or evaluated on them cannot be used commercially. NIH ChestX-ray14 use is unrestricted with attribution and PAD-UFES-20 is CC BY 4.0. Trained models are not released.
 

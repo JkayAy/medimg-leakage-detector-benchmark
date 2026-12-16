@@ -59,7 +59,7 @@ def manuscript(md: str, refs: dict) -> str:
     title = ("How much leakage inflation survives automated cleaning? A pre-registered benchmark of detector "
              "representations against patient-level leakage in medical image classifiers")
     front = (f"# {title}\n\n**Ayodele Kolawole**\n\nIndependent researcher, Durham, United Kingdom. "
-             "ORCID 0009-0007-7758-7689\n\nCorresponding author: Ayodele Kolawole, [e-mail address]\n\n"
+             "ORCID 0009-0007-7758-7689\n\nCorresponding author: Ayodele Kolawole, info@ayokolawole.co.uk\n\n"
              "Article type: Original research\n\n")
     body = md[:head] + "# References\n\n" + "\n".join(lst) + "\n"
     return front + body, order, unused

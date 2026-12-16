@@ -12,7 +12,7 @@ Please consider the enclosed manuscript, "How much leakage inflation survives au
 
 **Why JIIM.** The study concerns how imaging data are curated and how evaluation sets are built, which is central to imaging informatics. It informs teams that assemble local validation sets for imaging AI, including in the NHS, about what a "deduplicated" dataset does and does not guarantee.
 
-The manuscript has not been published and is not under consideration elsewhere. [A preprint is posted on arXiv: identifier, DOI and licence, to be added if posted before submission.] The author declares no competing interests. Use of an AI assistant is described in Materials and Methods. All data are public and de-identified; code is available at [repository URL and DOI].
+The manuscript has not been published and is not under consideration elsewhere. The author declares no competing interests. Use of an AI assistant is described in Materials and Methods. All data are public and de-identified; code is available at https://github.com/JkayAy/medimg-leakage-detector-benchmark (archived version: https://doi.org/10.5281/zenodo.25297747).
 
 Suggested reviewers: [author to add, with no conflicts of interest; optional].
 
