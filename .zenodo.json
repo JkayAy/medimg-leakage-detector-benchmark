@@ -1,0 +1,22 @@
+{
+  "title": "medimg-leakage-detector-benchmark: code for \"How much leakage inflation survives automated cleaning?\"",
+  "upload_type": "software",
+  "description": "Code, frozen pre-registration, run logs and analysis outputs for the pre-registered benchmark \"How much leakage inflation survives automated cleaning? A pre-registered benchmark of detector representations against patient-level leakage in medical image classifiers\". Research use only; no model in this repository is a diagnostic device or clinically validated. No dataset images, CheXpert files or split lists are included; the code regenerates splits from the original datasets.",
+  "creators": [
+    {
+      "name": "Kolawole, Ayodele",
+      "affiliation": "Independent researcher, Durham, United Kingdom",
+      "orcid": "0009-0007-7758-7689"
+    }
+  ],
+  "license": "Apache-2.0",
+  "keywords": [
+    "data leakage",
+    "deduplication",
+    "near-duplicate detection",
+    "chest radiography",
+    "dermoscopy",
+    "evaluation methodology"
+  ],
+  "version": "v1.0"
+}
